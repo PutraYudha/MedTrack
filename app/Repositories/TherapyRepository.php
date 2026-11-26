@@ -80,6 +80,39 @@ final class TherapyRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    public function hasChildDataOutsideRange(int $therapyId, string $startDate, ?string $endDate): bool
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT 1
+             FROM therapy_medications tm
+             LEFT JOIN medication_schedules s ON s.therapy_medication_id = tm.id
+             WHERE tm.therapy_id = :therapy_id
+               AND (
+                    tm.start_date < :new_start_for_medication
+                    OR s.schedule_date < :new_start_for_schedule
+                    OR (
+                        :new_end_for_medication IS NOT NULL
+                        AND (
+                            tm.start_date > :new_end_for_start
+                            OR (tm.end_date IS NOT NULL AND tm.end_date > :new_end_for_end)
+                            OR s.schedule_date > :new_end_for_schedule
+                        )
+                    )
+               )
+             LIMIT 1'
+        );
+        $statement->execute([
+            'therapy_id' => $therapyId,
+            'new_start_for_medication' => $startDate,
+            'new_start_for_schedule' => $startDate,
+            'new_end_for_medication' => $endDate,
+            'new_end_for_start' => $endDate,
+            'new_end_for_end' => $endDate,
+            'new_end_for_schedule' => $endDate,
+        ]);
+        return $statement->fetchColumn() !== false;
+    }
+
     public function update(int $therapyId, int $doctorUserId, array $data): bool
     {
         $statement = $this->pdo->prepare(

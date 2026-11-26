@@ -28,6 +28,7 @@ final class DoctorController
         $doctor = $this->requireDoctor($pdo);
         $patients = (new PatientRepository($pdo))->listForDoctor((int) $doctor['user_id']);
         $config = require MEDTRACK_ROOT . '/config/app.php';
+        $adherenceService = new AdherenceService($pdo, $config);
         $statement = $pdo->prepare(
             "SELECT COUNT(*) FROM therapies t
              JOIN doctor_patients dp ON dp.patient_id = t.patient_id AND dp.doctor_id = t.doctor_id
@@ -41,7 +42,8 @@ final class DoctorController
             'doctor' => $doctor,
             'patients' => $patients,
             'activeTherapies' => (int) $statement->fetchColumn(),
-            'adherence' => (new AdherenceService($pdo, $config))->summaryForDoctor((int) $doctor['user_id']),
+            'adherence' => $adherenceService->summaryForDoctor((int) $doctor['user_id']),
+            'patientAdherence' => $adherenceService->summariesForDoctorPatients((int) $doctor['user_id']),
         ]);
     }
 
@@ -49,8 +51,10 @@ final class DoctorController
     {
         $pdo = Database::connection();
         $doctor = $this->requireDoctor($pdo);
+        $adherence = new AdherenceService($pdo, require MEDTRACK_ROOT . '/config/app.php');
         View::render('doctor/patients', [
             'patients' => (new PatientRepository($pdo))->listForDoctor((int) $doctor['user_id']),
+            'patientAdherence' => $adherence->summariesForDoctorPatients((int) $doctor['user_id']),
         ]);
     }
 
@@ -103,8 +107,19 @@ final class DoctorController
             redirect('/doctor/therapies/create?patient_id=' . $patient['id']);
         }
 
-        $therapyId = (new TherapyRepository($pdo))->create((int) $patient['id'], (int) $doctor['id'], $data);
-        (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'therapy_created', 'therapy', $therapyId, 'Therapy created for an assigned patient.');
+        try {
+            $pdo->beginTransaction();
+            $therapyId = (new TherapyRepository($pdo))->create((int) $patient['id'], (int) $doctor['id'], $data);
+            (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'therapy_created', 'therapy', $therapyId, 'Therapy created for an assigned patient.');
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Logger::error('Therapy creation failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Terapi belum dapat dibuat. Coba lagi.');
+            redirect('/doctor/patients/' . $patient['id']);
+        }
         flash('success', 'Terapi berhasil dibuat. Tambahkan obat dan jadwal konsumsi.');
         redirect('/doctor/therapies/' . $therapyId);
     }
@@ -122,11 +137,16 @@ final class DoctorController
 
         $medicationRepository = new MedicationRepository($pdo);
         $medications = $medicationRepository->forTherapy((int) $therapy['id']);
+        $catalogMedications = $medicationRepository->catalog();
         foreach ($medications as &$medication) {
             $medication['schedules'] = $medicationRepository->schedulesForTherapyMedication((int) $medication['therapy_medication_id']);
         }
         unset($medication);
-        View::render('doctor/therapy-detail', ['therapy' => $therapy, 'medications' => $medications]);
+        View::render('doctor/therapy-detail', [
+            'therapy' => $therapy,
+            'medications' => $medications,
+            'catalogMedications' => $catalogMedications,
+        ]);
     }
 
     public function updateTherapy(string $therapyId): void
@@ -145,8 +165,24 @@ final class DoctorController
             redirect('/doctor/therapies/' . $therapyId);
         }
 
-        $therapyRepository->update((int) $therapyId, (int) $doctor['user_id'], $data);
-        (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'therapy_updated', 'therapy', (int) $therapyId, 'Therapy information updated.');
+        try {
+            $pdo->beginTransaction();
+            if ($therapyRepository->hasChildDataOutsideRange((int) $therapyId, $data['start_date'], $data['end_date'])) {
+                $pdo->rollBack();
+                flash('error', 'Rentang terapi tidak dapat mempersempit periode obat atau jadwal yang sudah tersimpan. Buat terapi baru untuk perubahan regimen.');
+                redirect('/doctor/therapies/' . $therapyId);
+            }
+            $therapyRepository->update((int) $therapyId, (int) $doctor['user_id'], $data);
+            (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'therapy_updated', 'therapy', (int) $therapyId, 'Therapy information updated; clinical field values are omitted from the audit description.');
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Logger::error('Therapy update failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Informasi terapi belum dapat diperbarui. Coba lagi.');
+            redirect('/doctor/therapies/' . $therapyId);
+        }
         flash('success', 'Informasi terapi berhasil diperbarui.');
         redirect('/doctor/therapies/' . $therapyId);
     }
@@ -165,9 +201,8 @@ final class DoctorController
             redirect('/doctor/therapies/' . $therapyId);
         }
 
+        $medicationId = filter_var($_POST['medication_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $data = [
-            'medication_name' => is_string($_POST['medication_name'] ?? null) ? trim($_POST['medication_name']) : '',
-            'description' => is_string($_POST['description'] ?? null) ? trim($_POST['description']) : '',
             'dosage' => is_string($_POST['dosage'] ?? null) ? trim($_POST['dosage']) : '',
             'instructions' => is_string($_POST['instructions'] ?? null) ? trim($_POST['instructions']) : '',
             'frequency' => is_string($_POST['frequency'] ?? null) ? $_POST['frequency'] : '',
@@ -175,8 +210,7 @@ final class DoctorController
             'end_date' => is_string($_POST['end_date'] ?? null) ? $_POST['end_date'] : '',
         ];
         $errors = [
-            Validator::text($data['medication_name'], 'Nama obat', 150),
-            Validator::text($data['description'], 'Deskripsi obat', 1000, false),
+            $medicationId === false ? 'Pilih obat dari katalog.' : null,
             Validator::text($data['dosage'], 'Dosis', 100),
             Validator::text($data['instructions'], 'Instruksi penggunaan', 2000, false),
             Validator::oneOf($data['frequency'], ['daily', 'weekly'], 'Frekuensi'),
@@ -203,8 +237,19 @@ final class DoctorController
         }
 
         $data['end_date'] = $data['end_date'] ?: null;
-        $therapyMedicationId = (new MedicationRepository($pdo))->createForTherapy((int) $therapy['id'], $data);
-        (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'medication_added', 'therapy_medication', $therapyMedicationId, 'Medication added to an authorized therapy.');
+        try {
+            $pdo->beginTransaction();
+            $therapyMedicationId = (new MedicationRepository($pdo))->addToTherapy((int) $therapy['id'], (int) $medicationId, $data);
+            (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'medication_added', 'therapy_medication', $therapyMedicationId, 'Medication from the master catalog added to an authorized therapy.');
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Logger::error('Medication could not be attached to therapy.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Obat belum dapat ditambahkan. Pastikan obat masih tersedia di katalog.');
+            redirect('/doctor/therapies/' . $therapyId);
+        }
         flash('success', 'Obat berhasil ditambahkan. Atur jadwal konsumsi berikutnya.');
         redirect('/doctor/therapies/' . $therapyId);
     }
@@ -244,8 +289,22 @@ final class DoctorController
             redirect('/doctor/therapies/' . $therapyId);
         }
         $weekdays = is_array($_POST['weekdays'] ?? null) ? $_POST['weekdays'] : [];
-        $times = is_array($_POST['times'] ?? null) ? $_POST['times'] : [];
-        $times = array_values(array_filter($times, static fn (mixed $time): bool => is_string($time) && trim($time) !== ''));
+        $submittedTimes = $_POST['times'] ?? null;
+        if (!is_array($submittedTimes)) {
+            flash('error', 'Daftar waktu jadwal tidak valid.');
+            redirect('/doctor/therapies/' . $therapyId);
+        }
+        $times = [];
+        foreach ($submittedTimes as $time) {
+            if (!is_string($time)) {
+                flash('error', 'Format salah satu waktu jadwal tidak valid.');
+                redirect('/doctor/therapies/' . $therapyId);
+            }
+            $time = trim($time);
+            if ($time !== '') {
+                $times[] = $time;
+            }
+        }
         try {
             $config = require MEDTRACK_ROOT . '/config/app.php';
             if (count($times) > (int) $config['max_daily_schedule_times']) {
@@ -266,12 +325,16 @@ final class DoctorController
                 sort($frequencyDays, SORT_NUMERIC);
                 $frequencyLabel = 'weekly:' . implode(',', $frequencyDays) . '@' . implode(',', $frequencyTimes);
             }
+            $pdo->beginTransaction();
             $created = (new ScheduleRepository($pdo))->createMany(
                 $medicationId,
                 $schedules,
                 $frequencyLabel
             );
-            (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'schedule_created', 'therapy_medication', $medicationId, 'Medication schedule rows created: ' . $created . '.');
+            if ($created > 0) {
+                (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'schedule_created', 'therapy_medication', $medicationId, 'Medication schedule rows created: ' . $created . '.');
+            }
+            $pdo->commit();
             flash('success', $created > 0 ? "{$created} jadwal berhasil dibuat." : 'Jadwal tersebut sudah tersedia.');
         } catch (InvalidArgumentException $exception) {
             flash('error', $exception->getMessage());

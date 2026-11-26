@@ -45,19 +45,28 @@ try {
         exit(1);
     }
 
-    $statement = $pdo->prepare(
-        "INSERT INTO users (username, email, name, password_hash, role_id, status)
-         VALUES (:username, :email, :full_name, :password_hash, :role_id, 'active')"
-    );
-    $statement->execute([
-        'username' => $username,
-        'email' => mb_strtolower($email),
-        'full_name' => $fullName,
-        'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-        'role_id' => (int) $roleId,
-    ]);
-    $userId = (int) $pdo->lastInsertId();
-    (new AuditLogRepository($pdo))->record($userId, 'initial_admin_created', 'user', $userId, 'Initial Admin account created by CLI setup.');
+    $pdo->beginTransaction();
+    try {
+        $statement = $pdo->prepare(
+            "INSERT INTO users (username, email, name, password_hash, role_id, status)
+             VALUES (:username, :email, :full_name, :password_hash, :role_id, 'active')"
+        );
+        $statement->execute([
+            'username' => $username,
+            'email' => mb_strtolower($email),
+            'full_name' => $fullName,
+            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+            'role_id' => (int) $roleId,
+        ]);
+        $userId = (int) $pdo->lastInsertId();
+        (new AuditLogRepository($pdo))->record($userId, 'initial_admin_created', 'user', $userId, 'Initial Admin account created by CLI setup.');
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
     fwrite(STDOUT, "Initial Admin account created. Sign in at /login.\n");
 } catch (Throwable $exception) {
     fwrite(STDERR, "Admin setup failed. Check database configuration and whether the username/email are already in use.\n");

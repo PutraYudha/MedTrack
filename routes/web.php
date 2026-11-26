@@ -25,6 +25,9 @@ $router->get('/profile', [$profile, 'show'], ['admin', 'doctor', 'patient']);
 
 $router->get('/admin', [$admin, 'dashboard'], ['admin']);
 $router->get('/admin/users', [$admin, 'users'], ['admin']);
+$router->get('/admin/medications', [$admin, 'medications'], ['admin']);
+$router->post('/admin/medications', [$admin, 'storeMedication'], ['admin']);
+$router->post('/admin/medications/{medicationId}', [$admin, 'updateMedication'], ['admin']);
 $router->get('/admin/roles', [$admin, 'roles'], ['admin']);
 $router->get('/admin/users/create', [$admin, 'createUserForm'], ['admin']);
 $router->post('/admin/users', [$admin, 'storeUser'], ['admin']);

@@ -97,13 +97,13 @@ document.addEventListener('submit', (event) => {
   const form = event.target.closest('form[method="post"]');
   if (!form) return;
 
-  const confirmation = form.getAttribute('data-confirm');
-  if (confirmation && !window.confirm(confirmation)) {
+  if (form.dataset.submitting === 'true') {
     event.preventDefault();
     return;
   }
 
-  if (form.dataset.submitting === 'true') {
+  const confirmation = form.getAttribute('data-confirm');
+  if (confirmation && !window.confirm(confirmation)) {
     event.preventDefault();
     return;
   }
@@ -221,3 +221,26 @@ document.querySelectorAll('[data-list-filter]').forEach((input) => {
     if (count) count.textContent = `${visibleRows} pasien ditampilkan`;
   });
 });
+
+const revealTargets = document.querySelectorAll(
+  '.page-heading, .stat-grid > *, .content-card, .auth-card, .hero-copy, .hero-card, .feature-card, .role-section, .role-card, .empty-state'
+);
+const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+if (!prefersReducedMotion && revealTargets.length > 0) {
+  revealTargets.forEach((element) => element.classList.add('motion-reveal'));
+
+  if ('IntersectionObserver' in window) {
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0, rootMargin: '0px 0px -24px 0px' });
+
+    revealTargets.forEach((element) => revealObserver.observe(element));
+  } else {
+    revealTargets.forEach((element) => element.classList.add('is-visible'));
+  }
+}

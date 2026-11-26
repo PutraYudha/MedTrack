@@ -5,6 +5,10 @@ RewriteEngine On
     Require all denied
 </FilesMatch>
 
+<Files "router.php">
+    Require all denied
+</Files>
+
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

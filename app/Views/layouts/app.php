@@ -32,6 +32,7 @@ $infoMessage = flash('info');
             <?php if ($role === 'admin'): ?>
                 <a href="/admin">Dashboard</a>
                 <a href="/admin/users">Pengguna</a>
+                <a href="/admin/medications">Data master obat</a>
                 <a href="/admin/assignments">Penugasan</a>
                 <a href="/admin/roles">Role dan akses</a>
                 <a href="/admin/audit-logs">Audit log</a>

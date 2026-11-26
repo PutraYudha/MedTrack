@@ -71,6 +71,19 @@ function display_time(?string $time): string
     return $time === null || $time === '' ? '—' : substr($time, 0, 5);
 }
 
+function display_datetime(?string $datetime): string
+{
+    if ($datetime === null || $datetime === '') {
+        return '—';
+    }
+
+    try {
+        return (new DateTimeImmutable($datetime))->format('d M Y, H:i');
+    } catch (Throwable) {
+        return '—';
+    }
+}
+
 function display_frequency(?string $frequency): string
 {
     if ($frequency === null || $frequency === '') {

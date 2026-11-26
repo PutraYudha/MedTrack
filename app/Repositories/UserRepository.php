@@ -74,7 +74,10 @@ final class UserRepository
 
     public function create(array $data): int
     {
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $roleId = $this->roleId((string) $data['role_name']);
             $statement = $this->pdo->prepare(
@@ -90,10 +93,12 @@ final class UserRepository
             ]);
             $userId = (int) $this->pdo->lastInsertId();
             $this->ensureProfile($userId, $data);
-            $this->pdo->commit();
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
             return $userId;
         } catch (\Throwable $exception) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $exception;
@@ -102,7 +107,10 @@ final class UserRepository
 
     public function update(int $userId, array $data): void
     {
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $existing = $this->findById($userId);
             if ($existing === null) {
@@ -130,9 +138,11 @@ final class UserRepository
                 'id' => $userId,
             ]);
             $this->ensureProfile($userId, $data);
-            $this->pdo->commit();
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
         } catch (\Throwable $exception) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $exception;

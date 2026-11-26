@@ -27,13 +27,39 @@ final class PatientController
         $config = require MEDTRACK_ROOT . '/config/app.php';
         $timezone = new DateTimeZone((string) $config['timezone']);
         $today = new DateTimeImmutable('today', $timezone);
-        $from = $today->modify('-' . max(1, (int) $config['adherence_period_days']) . ' days');
+        $now = new DateTimeImmutable('now', $timezone);
+        $from = $today->modify('-' . max(0, (int) $config['adherence_period_days'] - 1) . ' days');
         $to = $today->modify('+7 days');
+        $schedules = (new ScheduleRepository($pdo))->forPatient((int) $patient['id'], $from->format('Y-m-d'), $to->format('Y-m-d'));
+        $todayScheduleStats = ['scheduled_count' => 0, 'confirmed_count' => 0, 'pending_due_count' => 0];
+        foreach ($schedules as $schedule) {
+            if ($schedule['schedule_date'] !== $today->format('Y-m-d')) {
+                continue;
+            }
+
+            $todayScheduleStats['scheduled_count']++;
+            if ($schedule['log_status'] !== null) {
+                $todayScheduleStats['confirmed_count']++;
+                continue;
+            }
+
+            $scheduledAt = new DateTimeImmutable($schedule['schedule_date'] . ' ' . $schedule['schedule_time'], $timezone);
+            if ($scheduledAt <= $now) {
+                $todayScheduleStats['pending_due_count']++;
+            }
+        }
+        $therapies = (new TherapyRepository($pdo))->forPatient((int) $patient['id']);
+        $activeTherapyCount = count(array_filter(
+            $therapies,
+            static fn (array $therapy): bool => $therapy['status'] === 'active'
+        ));
 
         View::render('patient/dashboard', [
             'patient' => $patient,
             'adherence' => (new AdherenceService($pdo, $config))->summaryForPatient((int) $patient['id']),
-            'schedules' => (new ScheduleRepository($pdo))->forPatient((int) $patient['id'], $from->format('Y-m-d'), $to->format('Y-m-d')),
+            'schedules' => $schedules,
+            'todayScheduleStats' => $todayScheduleStats,
+            'activeTherapyCount' => $activeTherapyCount,
             'recentLogs' => (new ScheduleRepository($pdo))->recentLogsForPatient((int) $patient['id'], 8),
         ]);
     }
@@ -84,7 +110,13 @@ final class PatientController
                 redirect('/patient/schedules');
             }
 
-            (new AuditLogRepository($pdo))->record((int) $patient['user_id'], 'medication_confirmed', 'schedule', (int) $scheduleId, 'Patient submitted a medication schedule confirmation.');
+            (new AuditLogRepository($pdo))->record(
+                (int) $patient['user_id'],
+                'medication_confirmed',
+                'schedule',
+                (int) $scheduleId,
+                'Patient submitted a ' . $status . ' medication schedule confirmation.'
+            );
             $pdo->commit();
             flash('success', 'Konfirmasi konsumsi berhasil disimpan.');
         } catch (Throwable $exception) {

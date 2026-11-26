@@ -9,6 +9,7 @@ use MedTrack\Core\View;
 use MedTrack\Repositories\AssignmentRepository;
 use MedTrack\Repositories\AuditLogRepository;
 use MedTrack\Repositories\DoctorRepository;
+use MedTrack\Repositories\MedicationRepository;
 use MedTrack\Repositories\PatientRepository;
 use MedTrack\Repositories\UserRepository;
 use MedTrack\Services\Validator;
@@ -45,6 +46,85 @@ final class AdminController
         View::render('admin/roles', ['roles' => $roles]);
     }
 
+    public function medications(): void
+    {
+        View::render('admin/medications', [
+            'medications' => (new MedicationRepository(Database::connection()))->catalog(),
+        ]);
+    }
+
+    public function storeMedication(): void
+    {
+        $data = $this->validatedMedicationData($_POST);
+        if (isset($data['errors'])) {
+            flash('error', implode(' ', $data['errors']));
+            redirect('/admin/medications');
+        }
+
+        $pdo = Database::connection();
+        $medications = new MedicationRepository($pdo);
+        if ($medications->catalogNameExists($data['medication_name'])) {
+            flash('error', 'Nama obat sudah ada di katalog. Pilih atau ubah data obat yang tersedia.');
+            redirect('/admin/medications');
+        }
+
+        try {
+            $pdo->beginTransaction();
+            $medicationId = $medications->createCatalog($data);
+            (new AuditLogRepository($pdo))->record(current_user_id(), 'medication_catalog_created', 'medication', $medicationId, 'Medication catalog entry added.');
+            $pdo->commit();
+            flash('success', 'Data obat berhasil ditambahkan ke katalog.');
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Logger::error('Medication catalog creation failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Data obat belum dapat ditambahkan. Periksa kembali nama obat.');
+        }
+        redirect('/admin/medications');
+    }
+
+    public function updateMedication(string $medicationId): void
+    {
+        $id = filter_var($medicationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            flash('error', 'Data obat tidak ditemukan.');
+            redirect('/admin/medications');
+        }
+
+        $pdo = Database::connection();
+        $medications = new MedicationRepository($pdo);
+        if ($medications->findCatalogById((int) $id) === null) {
+            flash('error', 'Data obat tidak ditemukan.');
+            redirect('/admin/medications');
+        }
+
+        $data = $this->validatedMedicationData($_POST);
+        if (isset($data['errors'])) {
+            flash('error', implode(' ', $data['errors']));
+            redirect('/admin/medications');
+        }
+        if ($medications->catalogNameExists($data['medication_name'], (int) $id)) {
+            flash('error', 'Nama obat sudah digunakan oleh data katalog lain.');
+            redirect('/admin/medications');
+        }
+
+        try {
+            $pdo->beginTransaction();
+            $medications->updateCatalog((int) $id, $data);
+            (new AuditLogRepository($pdo))->record(current_user_id(), 'medication_catalog_updated', 'medication', (int) $id, 'Medication catalog entry updated.');
+            $pdo->commit();
+            flash('success', 'Data obat berhasil diperbarui.');
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Logger::error('Medication catalog update failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Data obat belum dapat diperbarui.');
+        }
+        redirect('/admin/medications');
+    }
+
     public function createUserForm(): void
     {
         View::render('admin/user-form', ['user' => null, 'formTitle' => 'Tambah akun']);
@@ -77,11 +157,16 @@ final class AdminController
         }
 
         try {
+            $pdo->beginTransaction();
             $userId = $users->create($data);
             (new AuditLogRepository($pdo))->record(current_user_id(), 'user_created', 'user', $userId, 'Account created with role ' . $data['role_name'] . '.');
+            $pdo->commit();
             flash('success', 'Akun berhasil dibuat.');
             redirect('/admin/users');
         } catch (Throwable $exception) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             Logger::error('Account creation failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
             flash('error', 'Akun belum dapat dibuat. Periksa apakah kode pasien/dokter sudah digunakan.');
             redirect('/admin/users/create');
@@ -93,7 +178,8 @@ final class AdminController
         $pdo = Database::connection();
         $id = (int) $userId;
         $users = new UserRepository($pdo);
-        if ($users->findById($id) === null) {
+        $existingUser = $users->findById($id);
+        if ($existingUser === null) {
             flash('error', 'Akun tidak ditemukan.');
             redirect('/admin/users');
         }
@@ -115,14 +201,28 @@ final class AdminController
         }
 
         try {
+            $pdo->beginTransaction();
             $users->update($id, $data);
             if ($newPassword !== '') {
                 $users->updatePassword($id, password_hash($newPassword, PASSWORD_DEFAULT));
             }
-            (new AuditLogRepository($pdo))->record(current_user_id(), 'user_updated', 'user', $id, 'Account information updated.');
+            $roleChanged = $existingUser['role_name'] !== $data['role_name'];
+            (new AuditLogRepository($pdo))->record(
+                current_user_id(),
+                $roleChanged ? 'user_role_changed' : 'user_updated',
+                'user',
+                $id,
+                $roleChanged
+                    ? 'Role changed from ' . $existingUser['role_name'] . ' to ' . $data['role_name'] . '.'
+                    : 'Account information updated.'
+            );
+            $pdo->commit();
             flash('success', 'Informasi akun berhasil diperbarui.');
             redirect('/admin/users');
         } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             Logger::error('Account update failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
             flash('error', 'Informasi akun belum dapat diperbarui. Periksa kembali data dan kode profil.');
             redirect('/admin/users/' . $id . '/edit');
@@ -144,10 +244,15 @@ final class AdminController
 
         try {
             $pdo = Database::connection();
+            $pdo->beginTransaction();
             (new UserRepository($pdo))->setStatus($id, $status);
             (new AuditLogRepository($pdo))->record(current_user_id(), 'user_status_changed', 'user', $id, 'Account status changed to ' . $status . '.');
+            $pdo->commit();
             flash('success', 'Status akun berhasil diperbarui.');
         } catch (Throwable $exception) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             if ($exception->getMessage() !== 'Setidaknya satu akun Admin aktif harus tersedia.') {
                 Logger::error('Account status update failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
             }
@@ -294,5 +399,19 @@ final class AdminController
             return ['errors' => $errors];
         }
         return $data;
+    }
+
+    private function validatedMedicationData(array $input): array
+    {
+        $data = [
+            'medication_name' => is_string($input['medication_name'] ?? null) ? trim($input['medication_name']) : '',
+            'description' => is_string($input['description'] ?? null) ? trim($input['description']) : '',
+        ];
+        $errors = array_values(array_filter([
+            Validator::text($data['medication_name'], 'Nama obat', 150),
+            Validator::text($data['description'], 'Deskripsi obat', 1000, false),
+        ]));
+
+        return $errors === [] ? $data : ['errors' => $errors];
     }
 }

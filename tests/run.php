@@ -34,6 +34,7 @@ $assert(Validator::date('2026-02-31', 'Date') !== null, 'Rejects an impossible c
 $assert(Validator::time('25:90') !== null, 'Rejects invalid time.');
 $assert(Validator::text(str_repeat('n', 501), 'Note', 500, false) !== null, 'Rejects confirmation notes over 500 characters.');
 $assert(e('<script>alert(1)</script>') === '&lt;script&gt;alert(1)&lt;/script&gt;', 'Encodes HTML output.');
+$assert(display_datetime('2026-11-26 08:05:00') === '26 Nov 2026, 08:05', 'Displays server-recorded confirmation time.');
 $assert(display_frequency('daily') === 'Setiap hari', 'Displays a daily medication schedule in Indonesian.');
 $assert(display_frequency('weekly') === 'Hari tertentu setiap minggu', 'Displays an initial weekly medication frequency.');
 $assert(display_frequency('weekly:1,3,5') === 'Setiap minggu: Senin, Rabu, Jumat', 'Displays selected weekly days in Indonesian.');
@@ -74,6 +75,7 @@ $assert($matchedRoute === ['patientId' => '42'], 'Matches a parameterized route.
 $assert($routeMatcher->invoke($router, '/doctor/patients/{patientId}', '/doctor/patients/42/extra') === null, 'Rejects a route with extra path segments.');
 $assert(AdherenceService::percentage(0, 0) === null, 'Returns no percentage when no schedule is due.');
 $assert(AdherenceService::percentage(2, 4) === 50.0, 'Calculates adherence percentage.');
+$assert(AdherenceService::percentage(16, 21) === 76.2, 'Rounds taken schedules over all due schedules to one decimal place.');
 $assert(AdherenceService::percentage(8, 4) === 100.0, 'Caps percentage at 100.');
 
 $daily = ScheduleBuilder::build('2026-11-24', '2026-11-25', 'daily', [], ['08:00', '20:00'], 366);
@@ -85,6 +87,27 @@ $assert(count($weekly) === 3, 'Creates only selected weekly days.');
 $assert(ScheduleBuilder::build('2026-11-24', '2026-11-24', 'daily', [], ['08:00', '08:00'], 366) === [
     ['date' => '2026-11-24', 'time' => '08:00:00'],
 ], 'Avoids duplicate times in generated schedules.');
+
+try {
+    ScheduleBuilder::build('2026-11-23', '2026-11-29', 'weekly', [1, 8], ['09:00'], 366);
+    $assert(false, 'Rejects invalid weekly day values instead of silently ignoring them.');
+} catch (InvalidArgumentException) {
+    $assert(true, 'Rejects invalid weekly day values instead of silently ignoring them.');
+}
+
+try {
+    ScheduleBuilder::build('2026-11-24', '2026-11-24', 'daily', [], ['09:00', []], 366);
+    $assert(false, 'Rejects non-string schedule time values.');
+} catch (InvalidArgumentException) {
+    $assert(true, 'Rejects non-string schedule time values.');
+}
+
+try {
+    ScheduleBuilder::build('2026-02-31', '2026-03-01', 'daily', [], ['09:00'], 366);
+    $assert(false, 'Rejects impossible schedule dates.');
+} catch (InvalidArgumentException) {
+    $assert(true, 'Rejects impossible schedule dates.');
+}
 
 try {
     ScheduleBuilder::build('2026-11-24', '2027-12-01', 'daily', [], ['08:00'], 366);

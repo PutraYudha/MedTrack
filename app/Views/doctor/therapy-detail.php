@@ -51,11 +51,32 @@ $canManageMedication = $therapy['status'] === 'active' && ($therapy['end_date'] 
         <hr class="my-4">
     <?php endforeach; ?>
     <?php if ($canManageMedication): ?>
-        <form method="post" action="/doctor/therapies/<?= e($therapy['id']) ?>/medications" class="form-stack">
-            <?= csrf_field() ?><h3 class="h5">Tambahkan obat ke terapi</h3>
-            <div class="field-grid"><div><label class="form-label" for="medication_name">Nama obat</label><input class="form-control" id="medication_name" name="medication_name" maxlength="150" required></div><div><label class="form-label" for="dosage">Dosis sesuai arahan</label><input class="form-control" id="dosage" name="dosage" maxlength="100" required></div><div><label class="form-label" for="description">Deskripsi obat (opsional)</label><input class="form-control" id="description" name="description" maxlength="1000"></div><div><label class="form-label" for="instructions">Instruksi penggunaan</label><input class="form-control" id="instructions" name="instructions" maxlength="2000"></div><div><label class="form-label" for="medication_frequency">Frekuensi awal</label><select class="form-select" id="medication_frequency" name="frequency" required><option value="daily">Setiap hari</option><option value="weekly">Hari tertentu setiap minggu</option></select></div><div><label class="form-label" for="medication_start_date">Mulai penggunaan</label><input class="form-control" id="medication_start_date" name="start_date" type="date" value="<?= e(max(date('Y-m-d'), $therapy['start_date'])) ?>" min="<?= e(max(date('Y-m-d'), $therapy['start_date'])) ?>" <?= $therapy['end_date'] ? 'max="' . e($therapy['end_date']) . '"' : '' ?> required></div><div><label class="form-label" for="medication_end_date">Selesai penggunaan (opsional)</label><input class="form-control" id="medication_end_date" name="end_date" type="date" min="<?= e(max(date('Y-m-d'), $therapy['start_date'])) ?>" <?= $therapy['end_date'] ? 'max="' . e($therapy['end_date']) . '"' : '' ?>></div></div>
-            <button class="btn btn-primary align-self-start" type="submit">Tambahkan obat</button>
-        </form>
+        <?php if ($catalogMedications === []): ?>
+            <div class="note-panel">Katalog obat belum berisi data. Hubungi Admin untuk menambahkan obat sebelum menyusun terapi.</div>
+        <?php else: ?>
+            <form method="post" action="/doctor/therapies/<?= e($therapy['id']) ?>/medications" class="form-stack">
+                <?= csrf_field() ?>
+                <h3 class="h5">Tambahkan obat dari katalog</h3>
+                <div class="field-grid">
+                    <div class="field-full">
+                        <label class="form-label" for="medication_id">Obat</label>
+                        <select class="form-select" id="medication_id" name="medication_id" required>
+                            <option value="">Pilih obat</option>
+                            <?php foreach ($catalogMedications as $catalogMedication): ?>
+                                <?php $medicationLabel = $catalogMedication['medication_name'] . ($catalogMedication['description'] ? ' — ' . $catalogMedication['description'] : ''); ?>
+                                <option value="<?= e($catalogMedication['id']) ?>"><?= e($medicationLabel) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div><label class="form-label" for="dosage">Dosis sesuai arahan</label><input class="form-control" id="dosage" name="dosage" maxlength="100" required></div>
+                    <div><label class="form-label" for="instructions">Instruksi penggunaan</label><input class="form-control" id="instructions" name="instructions" maxlength="2000"></div>
+                    <div><label class="form-label" for="medication_frequency">Frekuensi awal</label><select class="form-select" id="medication_frequency" name="frequency" required><option value="daily">Setiap hari</option><option value="weekly">Hari tertentu setiap minggu</option></select></div>
+                    <div><label class="form-label" for="medication_start_date">Mulai penggunaan</label><input class="form-control" id="medication_start_date" name="start_date" type="date" value="<?= e(max(date('Y-m-d'), $therapy['start_date'])) ?>" min="<?= e(max(date('Y-m-d'), $therapy['start_date'])) ?>" <?= $therapy['end_date'] ? 'max="' . e($therapy['end_date']) . '"' : '' ?> required></div>
+                    <div><label class="form-label" for="medication_end_date">Selesai penggunaan (opsional)</label><input class="form-control" id="medication_end_date" name="end_date" type="date" min="<?= e(max(date('Y-m-d'), $therapy['start_date'])) ?>" <?= $therapy['end_date'] ? 'max="' . e($therapy['end_date']) . '"' : '' ?>></div>
+                </div>
+                <button class="btn btn-primary align-self-start" type="submit">Tambahkan obat</button>
+            </form>
+        <?php endif; ?>
     <?php endif; ?>
 </section>
 <div class="note-panel">Jadwal hanya menyimpan waktu yang ditentukan dokter. MedTrack tidak memberikan diagnosis atau saran dosis.</div>

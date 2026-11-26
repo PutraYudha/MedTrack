@@ -18,6 +18,11 @@ final class ScheduleBuilder
         array $times,
         int $maximumDays
     ): array {
+        if (Validator::date($startDate, 'Tanggal mulai') !== null
+            || Validator::date($endDate, 'Tanggal akhir') !== null) {
+            throw new InvalidArgumentException('Format tanggal jadwal tidak valid.');
+        }
+
         $start = new DateTimeImmutable($startDate);
         $end = new DateTimeImmutable($endDate);
         if ($end < $start) {
@@ -30,10 +35,15 @@ final class ScheduleBuilder
             throw new InvalidArgumentException('Frekuensi jadwal tidak valid.');
         }
 
-        $validWeekdays = array_values(array_unique(array_filter(
-            array_map('intval', $weekdays),
-            static fn (int $day): bool => $day >= 1 && $day <= 7
-        )));
+        $validWeekdays = [];
+        foreach ($weekdays as $weekday) {
+            if ((!is_int($weekday) && (!is_string($weekday) || !preg_match('/\A[1-7]\z/', $weekday)))
+                || (int) $weekday < 1 || (int) $weekday > 7) {
+                throw new InvalidArgumentException('Pilihan hari jadwal mingguan tidak valid.');
+            }
+            $validWeekdays[] = (int) $weekday;
+        }
+        $validWeekdays = array_values(array_unique($validWeekdays));
         if ($frequency === 'weekly' && $validWeekdays === []) {
             throw new InvalidArgumentException('Pilih setidaknya satu hari untuk jadwal mingguan.');
         }

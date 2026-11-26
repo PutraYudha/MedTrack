@@ -19,11 +19,15 @@ final class ScheduleRepository
     ): int
     {
         $statement = $this->pdo->prepare(
-            'INSERT IGNORE INTO medication_schedules (therapy_medication_id, schedule_date, schedule_time)
-             VALUES (:therapy_medication_id, :schedule_date, :schedule_time)'
+            'INSERT INTO medication_schedules (therapy_medication_id, schedule_date, schedule_time)
+             VALUES (:therapy_medication_id, :schedule_date, :schedule_time)
+             ON DUPLICATE KEY UPDATE id = id'
         );
         $created = 0;
-        $this->pdo->beginTransaction();
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $existingPlanStatement = $this->pdo->prepare(
                 'SELECT frequency
@@ -59,9 +63,11 @@ final class ScheduleRepository
                     'therapy_medication_id' => $therapyMedicationId,
                 ]);
             }
-            $this->pdo->commit();
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
         } catch (\Throwable $exception) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $exception;

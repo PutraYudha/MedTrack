@@ -11,17 +11,29 @@ use MedTrack\Core\Database;
 use MedTrack\Core\Logger;
 
 try {
-    $result = Database::connection()->query('SELECT 1')->fetchColumn();
+    $pdo = Database::connection();
+    $result = $pdo->query('SELECT 1')->fetchColumn();
     if ((int) $result !== 1) {
         throw new RuntimeException('The database health check returned an unexpected result.');
     }
 
-    fwrite(STDOUT, "Database connection successful.\n");
+    $requiredTables = [
+        'users', 'roles', 'patients', 'doctors', 'doctor_patients', 'medications',
+        'therapies', 'therapy_medications', 'medication_schedules', 'medication_logs', 'audit_logs',
+    ];
+    $existingTables = array_column($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_NUM), 0);
+    $missingTables = array_values(array_diff($requiredTables, $existingTables));
+    if ($missingTables !== []) {
+        fwrite(STDERR, 'Database connected, but the schema is incomplete. Missing tables: ' . implode(', ', $missingTables) . ".\n");
+        exit(1);
+    }
+
+    fwrite(STDOUT, "Database connection and MedTrack schema check successful.\n");
 } catch (Throwable $exception) {
-    Logger::error('Database connectivity check failed.', [
+    Logger::error('Database connection or schema check failed.', [
         'exception' => get_class($exception),
         'code' => $exception->getCode(),
     ]);
-    fwrite(STDERR, "Database connection failed. Check .env, enable pdo_mysql, and confirm the database service is running.\n");
+    fwrite(STDERR, "Database check failed. Check .env, enable pdo_mysql, confirm the database service is running, and verify that the MedTrack schema is imported.\n");
     exit(1);
 }

@@ -14,7 +14,7 @@ Bootstrap is pinned and served from `public/assets/vendor/bootstrap/`, so browse
 
 ## UI design
 
-The PHP views use the Stage 4 blue and teal design tokens, clear text labels for schedule states, keyboard focus styles, and responsive navigation. Signed-in users see a desktop sidebar that becomes a collapsible menu on smaller screens. The Admin role page is read-only because Stage 3 defines three fixed roles; Admin assigns those roles while creating or editing accounts.
+The PHP views use the Stage 4 blue and teal design tokens, clear text labels for schedule states, keyboard focus styles, and responsive navigation. Signed-in users see a desktop sidebar that becomes a collapsible menu on smaller screens. The Admin role page is read-only because Stage 3 defines three fixed roles; Admin assigns those roles while creating or editing accounts. Admin also manages the medication catalog, and Doctors select catalog entries when adding medicine to a therapy.
 
 User and patient search, plus audit log search and date filters, run in the browser over the rows already loaded. The audit page currently loads the 150 most recent events and paginates those results.
 
@@ -45,13 +45,13 @@ The source code and configuration are outside the web root. Configure the web se
    GRANT SELECT, INSERT, UPDATE, DELETE ON medtrack.* TO 'medtrack_app'@'localhost';
    ```
 
-4. Set `MEDTRACK_DB_HOST`, `MEDTRACK_DB_PORT`, `MEDTRACK_DB_NAME`, `MEDTRACK_DB_USER`, and `MEDTRACK_DB_PASSWORD` in `.env` to match the database user. Use the same private password created above. `MEDTRACK_DB_NAME` defaults to `medtrack`. Confirm the connection before creating the first Admin:
+4. Set `MEDTRACK_DB_HOST`, `MEDTRACK_DB_PORT`, `MEDTRACK_DB_NAME`, `MEDTRACK_DB_USER`, and `MEDTRACK_DB_PASSWORD` in `.env` to match the database user. Use the same private password created above. `MEDTRACK_DB_NAME` defaults to `medtrack`. Verify the connection and required schema before creating the first Admin:
 
    ```bash
    php scripts/check_database.php
    ```
 
-   This CLI check executes `SELECT 1`; it does not modify the database.
+   This CLI check executes `SELECT 1` and checks the 11 required tables; it does not modify the database.
 
 5. Create the first Admin account. These prompts keep the password out of shell history:
 
@@ -74,7 +74,7 @@ The source code and configuration are outside the web root. Configure the web se
    php -S 127.0.0.1:8000 -t public public/router.php
    ```
 
-7. Open `http://127.0.0.1:8000`. Sign in as Admin, create Doctor and Patient accounts, then add their access assignment under **Penugasan**. Doctors can create therapies and schedules for assigned patients.
+7. Open `http://127.0.0.1:8000`. Sign in as Admin, create Doctor and Patient accounts, add their access assignment under **Penugasan**, and add medicines under **Data master obat**. Doctors can then create therapies and schedules for assigned patients.
 
 ### Upgrade from the earlier project schema
 
@@ -93,11 +93,11 @@ The migration copies profile names to `users.name`, then removes redundant profi
 
 Available environment values are listed in `.env.example`. The application defaults to `Asia/Jakarta`. Set `MEDTRACK_FORCE_SECURE_COOKIES=true` when HTTPS terminates at a reverse proxy and PHP cannot detect HTTPS directly. Database credentials must stay outside `public/` and source control.
 
-The Stage 3 baseline creates the fixed role keys `admin`, `doctor`, and `patient`. Role changes are restricted to these values. The Admin manages accounts and access assignments but does not see or edit therapy data. The canonical schema is `database/medtrack.sql`; `database/migrations/001_initial_schema.sql` and `002_erd_attributes.sql` remain as the upgrade starting point for older installs.
+The Stage 3 baseline creates the fixed role keys `admin`, `doctor`, and `patient`. Role changes are restricted to these values. The Admin manages accounts, medication catalog entries, and access assignments but does not see or edit therapy data. The canonical schema is `database/medtrack.sql`; `database/migrations/001_initial_schema.sql` and `002_erd_attributes.sql` remain as the upgrade starting point for older installs. Stage 3 does not define an active flag for catalog medicines, so the UI preserves entries and does not delete them from history.
 
-Medication frequency and usage dates belong to `therapy_medications`; each schedule batch stores individual dated events. Frequency stores a pattern and times, for example `weekly:1,3,5@08:00,20:00` (Monday, Wednesday, Friday); if schedule batches use different patterns or times it becomes `custom`. Login throttling data is stored outside the database in a private file under `storage/rate-limits/`, so the schema remains at 11 tables.
+Medication frequency and usage dates belong to `therapy_medications`; each schedule batch stores individual dated events. Frequency stores a pattern and times, for example `weekly:1,3,5@08:00,20:00` (Monday, Wednesday, Friday); if schedule batches use different patterns or times it becomes `custom`. `schedule_date` and `schedule_time` store local values in the configured application timezone (default `Asia/Jakarta`), not UTC timestamps. Login throttling data is stored outside the database in a private file under `storage/rate-limits/`, so the schema remains at 11 tables.
 
-Design decisions: schedules store individual events rather than recurrence rules; removing a doctor-patient assignment deletes the current access relation and keeps the action in the append-only audit log; therapy medication entries are retained as history, so a regimen change should be recorded in a new therapy instead of rewriting old schedule and confirmation records. A schedule without a log is still pending, while adherence counts it only after it is due. Account removal is handled by setting the account inactive so related history remains intact.
+Design decisions: schedules store individual events rather than recurrence rules; removing a doctor-patient assignment deletes the current access relation and keeps the action in the append-only audit log; therapy medication entries are retained as history, so a regimen change should be recorded in a new therapy instead of rewriting old schedule and confirmation records. Therapy date changes are rejected if they would place an existing medicine period or schedule outside the therapy range. Re-generating an overlapping schedule range does not duplicate existing date/time events. A schedule without a log is still pending, while adherence counts it only after it is due. Account removal is handled by setting the account inactive so related history remains intact.
 
 ## Security controls
 
@@ -120,7 +120,7 @@ find app config public scripts tests -type f -name '*.php' -print0 | xargs -0 -n
 php scripts/check_database.php
 ```
 
-`tests/security-checklist.md` maps the PRD's ST-01 through ST-10 checks to manual steps. The current test runner covers input validation, HTML escaping, login throttling, schedule generation, and adherence calculation without needing a database. End-to-end checks require `pdo_mysql` and a running isolated MySQL/MariaDB database.
+`tests/security-checklist.md` maps the PRD's ST-01 through ST-10 checks and the Stage 6–11 authentication, RBAC, account, assignment, therapy, schedule, medication catalog, patient confirmation, adherence, audit, frontend, and security scenarios to manual steps. See `tests/security-report.md` for the Stage 11 scope and results. The current test runner covers input validation, HTML escaping, login throttling, schedule generation, date-time display, and adherence calculation without needing a database. End-to-end checks require `pdo_mysql`, an isolated MySQL/MariaDB database, and separate simulated role accounts.
 
 ## Backups
 
@@ -135,12 +135,20 @@ chmod 600 storage/backups/*.sql
 
 Test restoration into a separate database before relying on a backup. The application does not automatically schedule backups.
 
+## Deployment and documentation
+
+- [Deployment guide](docs/DEPLOYMENT.md): verified local environment, production configuration, web server setup, file permissions, backup/restore, release rollback, and smoke tests.
+- [Technical documentation](docs/TECHNICAL.md): architecture, routes, schema relationships, role permissions, and security controls.
+- [User guide](docs/USER_GUIDE.md): instructions for Admin, Doctor, and Patient.
+- [Stage 11 security report](tests/security-report.md): tested scope and open test coverage.
+
 ## Main project structure
 
 ```text
 app/                Controllers, middleware, repositories, services, views, and core utilities
 config/             Application and database configuration
 database/            Stage 3 schema and earlier upgrade migrations
+docs/                Deployment, technical, and user documentation
 public/             Web root, local assets, and front controller
 routes/             HTTP route definitions
 scripts/            Database check and initial Admin setup

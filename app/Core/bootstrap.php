@@ -25,5 +25,10 @@ spl_autoload_register(static function (string $class): void {
 require MEDTRACK_ROOT . '/app/Support/helpers.php';
 $appConfig = require MEDTRACK_ROOT . '/config/app.php';
 date_default_timezone_set($appConfig['timezone']);
+$showErrors = $appConfig['debug'] && $appConfig['environment'] !== 'production';
+ini_set('display_errors', $showErrors ? '1' : '0');
+ini_set('display_startup_errors', $showErrors ? '1' : '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
 Security::startSession($appConfig);
 Security::sendHeaders();

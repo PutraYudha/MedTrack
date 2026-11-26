@@ -11,39 +11,88 @@ final class MedicationRepository
     {
     }
 
-    public function createForTherapy(int $therapyId, array $data): int
+    public function catalog(): array
     {
-        $this->pdo->beginTransaction();
-        try {
-            $statement = $this->pdo->prepare(
-                'INSERT INTO medications (medication_name, description) VALUES (:name, :description)'
-            );
-            $statement->execute(['name' => $data['medication_name'], 'description' => $data['description'] ?: null]);
-            $medicationId = (int) $this->pdo->lastInsertId();
+        return $this->pdo->query(
+            'SELECT id, medication_name, description, created_at
+             FROM medications ORDER BY medication_name, id'
+        )->fetchAll();
+    }
 
-            $statement = $this->pdo->prepare(
-                'INSERT INTO therapy_medications
-                    (therapy_id, medication_id, dosage, instructions, frequency, start_date, end_date)
-                 VALUES (:therapy_id, :medication_id, :dosage, :instructions, :frequency, :start_date, :end_date)'
-            );
-            $statement->execute([
-                'therapy_id' => $therapyId,
-                'medication_id' => $medicationId,
-                'dosage' => $data['dosage'],
-                'instructions' => $data['instructions'] ?: null,
-                'frequency' => $data['frequency'],
-                'start_date' => $data['start_date'],
-                'end_date' => $data['end_date'] ?: null,
-            ]);
-            $therapyMedicationId = (int) $this->pdo->lastInsertId();
-            $this->pdo->commit();
-            return $therapyMedicationId;
-        } catch (\Throwable $exception) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $exception;
+    public function findCatalogById(int $medicationId): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT id, medication_name, description
+             FROM medications WHERE id = :id LIMIT 1'
+        );
+        $statement->execute(['id' => $medicationId]);
+        $medication = $statement->fetch();
+        return $medication === false ? null : $medication;
+    }
+
+    public function catalogNameExists(string $name, ?int $exceptId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM medications WHERE medication_name = :name';
+        $parameters = ['name' => $name];
+        if ($exceptId !== null) {
+            $sql .= ' AND id <> :except_id';
+            $parameters['except_id'] = $exceptId;
         }
+
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($parameters);
+        return (int) $statement->fetchColumn() > 0;
+    }
+
+    public function createCatalog(array $data): int
+    {
+        $statement = $this->pdo->prepare(
+            'INSERT INTO medications (medication_name, description)
+             VALUES (:name, :description)'
+        );
+        $statement->execute([
+            'name' => $data['medication_name'],
+            'description' => $data['description'] ?: null,
+        ]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function updateCatalog(int $medicationId, array $data): void
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE medications
+             SET medication_name = :name, description = :description
+             WHERE id = :id'
+        );
+        $statement->execute([
+            'name' => $data['medication_name'],
+            'description' => $data['description'] ?: null,
+            'id' => $medicationId,
+        ]);
+    }
+
+    public function addToTherapy(int $therapyId, int $medicationId, array $data): int
+    {
+        $statement = $this->pdo->prepare(
+            'INSERT INTO therapy_medications
+                (therapy_id, medication_id, dosage, instructions, frequency, start_date, end_date)
+             SELECT :therapy_id, m.id, :dosage, :instructions, :frequency, :start_date, :end_date
+             FROM medications m WHERE m.id = :medication_id'
+        );
+        $statement->execute([
+            'therapy_id' => $therapyId,
+            'medication_id' => $medicationId,
+            'dosage' => $data['dosage'],
+            'instructions' => $data['instructions'] ?: null,
+            'frequency' => $data['frequency'],
+            'start_date' => $data['start_date'],
+            'end_date' => $data['end_date'] ?: null,
+        ]);
+        if ($statement->rowCount() !== 1) {
+            throw new \RuntimeException('Medication catalog entry was not found.');
+        }
+
+        return (int) $this->pdo->lastInsertId();
     }
 
     public function forTherapy(int $therapyId): array

@@ -24,6 +24,10 @@ final class AuthMiddleware
             redirect('/login');
         }
 
+        if (($_SESSION['user_role'] ?? null) !== $user['role_name']) {
+            session_regenerate_id(true);
+        }
+
         $_SESSION['user_role'] = $user['role_name'];
         $_SESSION['user_name'] = $user['display_name'];
         RoleMiddleware::enforce((string) $user['role_name'], $allowedRoles);
