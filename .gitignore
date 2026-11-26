@@ -1,0 +1,8 @@
+.env
+.env.*.local
+storage/logs/*.log
+storage/rate-limits/*.json
+storage/backups/*.sql
+storage/backups/*.sql.gz
+storage/backups/*.zip
+!.gitkeep

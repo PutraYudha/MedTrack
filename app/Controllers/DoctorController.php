@@ -1,0 +1,337 @@
+<?php
+declare(strict_types=1);
+
+namespace MedTrack\Controllers;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use InvalidArgumentException;
+use MedTrack\Core\Database;
+use MedTrack\Core\Logger;
+use MedTrack\Core\View;
+use MedTrack\Repositories\AuditLogRepository;
+use MedTrack\Repositories\DoctorRepository;
+use MedTrack\Repositories\MedicationRepository;
+use MedTrack\Repositories\PatientRepository;
+use MedTrack\Repositories\ScheduleRepository;
+use MedTrack\Repositories\TherapyRepository;
+use MedTrack\Services\AdherenceService;
+use MedTrack\Services\ScheduleBuilder;
+use MedTrack\Services\Validator;
+use Throwable;
+
+final class DoctorController
+{
+    public function dashboard(): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $patients = (new PatientRepository($pdo))->listForDoctor((int) $doctor['user_id']);
+        $config = require MEDTRACK_ROOT . '/config/app.php';
+        $statement = $pdo->prepare(
+            "SELECT COUNT(*) FROM therapies t
+             JOIN doctor_patients dp ON dp.patient_id = t.patient_id AND dp.doctor_id = t.doctor_id
+             JOIN patients p ON p.id = t.patient_id
+             JOIN users pu ON pu.id = p.user_id
+             WHERE t.doctor_id = :doctor_id AND t.status = 'active' AND pu.status = 'active'"
+        );
+        $statement->execute(['doctor_id' => $doctor['id']]);
+
+        View::render('doctor/dashboard', [
+            'doctor' => $doctor,
+            'patients' => $patients,
+            'activeTherapies' => (int) $statement->fetchColumn(),
+            'adherence' => (new AdherenceService($pdo, $config))->summaryForDoctor((int) $doctor['user_id']),
+        ]);
+    }
+
+    public function patients(): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        View::render('doctor/patients', [
+            'patients' => (new PatientRepository($pdo))->listForDoctor((int) $doctor['user_id']),
+        ]);
+    }
+
+    public function patientDetail(string $patientId): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $patient = (new PatientRepository($pdo))->findAssignedToDoctor((int) $patientId, (int) $doctor['user_id']);
+        if ($patient === null) {
+            http_response_code(404);
+            View::render('public/error', ['title' => 'Pasien tidak ditemukan', 'message' => 'Pasien tidak tersedia dalam daftar tugas kamu.']);
+            return;
+        }
+
+        View::render('doctor/patient-detail', [
+            'patient' => $patient,
+            'therapies' => (new TherapyRepository($pdo))->forDoctorPatient((int) $patient['id'], (int) $doctor['user_id']),
+            'adherence' => (new AdherenceService($pdo, require MEDTRACK_ROOT . '/config/app.php'))->summaryForPatient((int) $patient['id']),
+            'logs' => (new ScheduleRepository($pdo))->recentLogsForPatient((int) $patient['id'], 12),
+        ]);
+    }
+
+    public function createTherapyForm(): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $patientId = filter_var($_GET['patient_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patient = $patientId === false ? null : (new PatientRepository($pdo))->findAssignedToDoctor((int) $patientId, (int) $doctor['user_id']);
+        if ($patient === null) {
+            flash('error', 'Pilih pasien yang ditugaskan kepada kamu.');
+            redirect('/doctor/patients');
+        }
+        View::render('doctor/therapy-form', ['patient' => $patient, 'therapy' => null]);
+    }
+
+    public function storeTherapy(): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $patientId = filter_var($_POST['patient_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patient = $patientId === false ? null : (new PatientRepository($pdo))->findAssignedToDoctor((int) $patientId, (int) $doctor['user_id']);
+        if ($patient === null) {
+            flash('error', 'Pasien tidak ditemukan dalam daftar tugas kamu.');
+            redirect('/doctor/patients');
+        }
+
+        $data = $this->validatedTherapyData($_POST, false);
+        if (isset($data['error'])) {
+            flash('error', $data['error']);
+            redirect('/doctor/therapies/create?patient_id=' . $patient['id']);
+        }
+
+        $therapyId = (new TherapyRepository($pdo))->create((int) $patient['id'], (int) $doctor['id'], $data);
+        (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'therapy_created', 'therapy', $therapyId, 'Therapy created for an assigned patient.');
+        flash('success', 'Terapi berhasil dibuat. Tambahkan obat dan jadwal konsumsi.');
+        redirect('/doctor/therapies/' . $therapyId);
+    }
+
+    public function therapyDetail(string $therapyId): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $therapy = (new TherapyRepository($pdo))->findForDoctor((int) $therapyId, (int) $doctor['user_id']);
+        if ($therapy === null) {
+            http_response_code(404);
+            View::render('public/error', ['title' => 'Terapi tidak ditemukan', 'message' => 'Terapi tidak tersedia untuk pasien yang ditugaskan.']);
+            return;
+        }
+
+        $medicationRepository = new MedicationRepository($pdo);
+        $medications = $medicationRepository->forTherapy((int) $therapy['id']);
+        foreach ($medications as &$medication) {
+            $medication['schedules'] = $medicationRepository->schedulesForTherapyMedication((int) $medication['therapy_medication_id']);
+        }
+        unset($medication);
+        View::render('doctor/therapy-detail', ['therapy' => $therapy, 'medications' => $medications]);
+    }
+
+    public function updateTherapy(string $therapyId): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $therapyRepository = new TherapyRepository($pdo);
+        $therapy = $therapyRepository->findForDoctor((int) $therapyId, (int) $doctor['user_id']);
+        if ($therapy === null) {
+            flash('error', 'Terapi tidak ditemukan.');
+            redirect('/doctor/patients');
+        }
+        $data = $this->validatedTherapyData($_POST, true);
+        if (isset($data['error'])) {
+            flash('error', $data['error']);
+            redirect('/doctor/therapies/' . $therapyId);
+        }
+
+        $therapyRepository->update((int) $therapyId, (int) $doctor['user_id'], $data);
+        (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'therapy_updated', 'therapy', (int) $therapyId, 'Therapy information updated.');
+        flash('success', 'Informasi terapi berhasil diperbarui.');
+        redirect('/doctor/therapies/' . $therapyId);
+    }
+
+    public function addMedication(string $therapyId): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $therapy = (new TherapyRepository($pdo))->findForDoctor((int) $therapyId, (int) $doctor['user_id']);
+        if ($therapy === null) {
+            flash('error', 'Terapi tidak ditemukan.');
+            redirect('/doctor/patients');
+        }
+        if ($therapy['status'] !== 'active' || ($therapy['end_date'] !== null && $therapy['end_date'] < date('Y-m-d'))) {
+            flash('info', 'Obat hanya dapat ditambahkan ke terapi yang aktif.');
+            redirect('/doctor/therapies/' . $therapyId);
+        }
+
+        $data = [
+            'medication_name' => is_string($_POST['medication_name'] ?? null) ? trim($_POST['medication_name']) : '',
+            'description' => is_string($_POST['description'] ?? null) ? trim($_POST['description']) : '',
+            'dosage' => is_string($_POST['dosage'] ?? null) ? trim($_POST['dosage']) : '',
+            'instructions' => is_string($_POST['instructions'] ?? null) ? trim($_POST['instructions']) : '',
+            'frequency' => is_string($_POST['frequency'] ?? null) ? $_POST['frequency'] : '',
+            'start_date' => is_string($_POST['start_date'] ?? null) ? $_POST['start_date'] : '',
+            'end_date' => is_string($_POST['end_date'] ?? null) ? $_POST['end_date'] : '',
+        ];
+        $errors = [
+            Validator::text($data['medication_name'], 'Nama obat', 150),
+            Validator::text($data['description'], 'Deskripsi obat', 1000, false),
+            Validator::text($data['dosage'], 'Dosis', 100),
+            Validator::text($data['instructions'], 'Instruksi penggunaan', 2000, false),
+            Validator::oneOf($data['frequency'], ['daily', 'weekly'], 'Frekuensi'),
+            Validator::date($data['start_date'], 'Tanggal mulai'),
+            Validator::date($data['end_date'], 'Tanggal selesai', false),
+        ];
+        $error = $this->firstError($errors);
+        if ($error === null && $data['start_date'] < date('Y-m-d')) {
+            $error = 'Tanggal mulai penggunaan obat tidak boleh berada di masa lalu.';
+        }
+        if ($error === null && $data['start_date'] < $therapy['start_date']) {
+            $error = 'Tanggal mulai obat harus berada dalam periode terapi.';
+        }
+        if ($error === null && $data['end_date'] !== '' && $data['end_date'] < $data['start_date']) {
+            $error = 'Tanggal selesai harus sama atau setelah tanggal mulai.';
+        }
+        if ($error === null && $therapy['end_date'] !== null
+            && ($data['start_date'] > $therapy['end_date'] || ($data['end_date'] !== '' && $data['end_date'] > $therapy['end_date']))) {
+            $error = 'Periode penggunaan obat harus berada di dalam periode terapi.';
+        }
+        if ($error !== null) {
+            flash('error', $error);
+            redirect('/doctor/therapies/' . $therapyId);
+        }
+
+        $data['end_date'] = $data['end_date'] ?: null;
+        $therapyMedicationId = (new MedicationRepository($pdo))->createForTherapy((int) $therapy['id'], $data);
+        (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'medication_added', 'therapy_medication', $therapyMedicationId, 'Medication added to an authorized therapy.');
+        flash('success', 'Obat berhasil ditambahkan. Atur jadwal konsumsi berikutnya.');
+        redirect('/doctor/therapies/' . $therapyId);
+    }
+
+    public function addSchedules(string $therapyId, string $therapyMedicationId): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $therapy = (new TherapyRepository($pdo))->findForDoctor((int) $therapyId, (int) $doctor['user_id']);
+        $medications = new MedicationRepository($pdo);
+        $medicationId = (int) $therapyMedicationId;
+        $medicationPlan = $therapy === null ? null : $medications->findForTherapy($medicationId, (int) $therapy['id']);
+        if ($therapy === null || $therapy['status'] !== 'active'
+            || ($therapy['end_date'] !== null && $therapy['end_date'] < date('Y-m-d'))
+            || $medicationPlan === null) {
+            flash('error', 'Obat terapi tidak ditemukan.');
+            redirect('/doctor/patients');
+        }
+
+        $startDate = is_string($_POST['start_date'] ?? null) ? $_POST['start_date'] : '';
+        $endDate = is_string($_POST['end_date'] ?? null) ? $_POST['end_date'] : '';
+        if (Validator::date($startDate, 'Tanggal mulai') !== null || Validator::date($endDate, 'Tanggal akhir') !== null) {
+            flash('error', 'Rentang tanggal jadwal tidak valid.');
+            redirect('/doctor/therapies/' . $therapyId);
+        }
+        if ($endDate < $startDate || $startDate < date('Y-m-d') || $startDate < $therapy['start_date']
+            || $startDate < $medicationPlan['start_date']
+            || ($therapy['end_date'] !== null && $endDate > $therapy['end_date'])
+            || ($medicationPlan['end_date'] !== null && $endDate > $medicationPlan['end_date'])) {
+            flash('error', 'Jadwal harus berada di dalam periode terapi dan penggunaan obat.');
+            redirect('/doctor/therapies/' . $therapyId);
+        }
+
+        $frequency = is_string($_POST['frequency'] ?? null) ? $_POST['frequency'] : '';
+        if (Validator::oneOf($frequency, ['daily', 'weekly'], 'Frekuensi') !== null) {
+            flash('error', 'Pilih frekuensi jadwal yang valid.');
+            redirect('/doctor/therapies/' . $therapyId);
+        }
+        $weekdays = is_array($_POST['weekdays'] ?? null) ? $_POST['weekdays'] : [];
+        $times = is_array($_POST['times'] ?? null) ? $_POST['times'] : [];
+        $times = array_values(array_filter($times, static fn (mixed $time): bool => is_string($time) && trim($time) !== ''));
+        try {
+            $config = require MEDTRACK_ROOT . '/config/app.php';
+            if (count($times) > (int) $config['max_daily_schedule_times']) {
+                throw new InvalidArgumentException('Jumlah waktu konsumsi melebihi batas ' . $config['max_daily_schedule_times'] . '.');
+            }
+            $schedules = ScheduleBuilder::build($startDate, $endDate, $frequency, $weekdays, $times, (int) $config['schedule_generation_limit_days']);
+            if ($schedules === []) {
+                throw new InvalidArgumentException('Jadwal tidak berisi tanggal yang dipilih.');
+            }
+            $frequencyTimes = array_values(array_unique(array_map('trim', $times)));
+            sort($frequencyTimes, SORT_STRING);
+            $frequencyLabel = 'daily@' . implode(',', $frequencyTimes);
+            if ($frequency === 'weekly') {
+                $frequencyDays = array_values(array_unique(array_filter(
+                    array_map('intval', $weekdays),
+                    static fn (int $day): bool => $day >= 1 && $day <= 7
+                )));
+                sort($frequencyDays, SORT_NUMERIC);
+                $frequencyLabel = 'weekly:' . implode(',', $frequencyDays) . '@' . implode(',', $frequencyTimes);
+            }
+            $created = (new ScheduleRepository($pdo))->createMany(
+                $medicationId,
+                $schedules,
+                $frequencyLabel
+            );
+            (new AuditLogRepository($pdo))->record((int) $doctor['user_id'], 'schedule_created', 'therapy_medication', $medicationId, 'Medication schedule rows created: ' . $created . '.');
+            flash('success', $created > 0 ? "{$created} jadwal berhasil dibuat." : 'Jadwal tersebut sudah tersedia.');
+        } catch (InvalidArgumentException $exception) {
+            flash('error', $exception->getMessage());
+        } catch (Throwable $exception) {
+            Logger::error('Schedule creation failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Jadwal belum dapat disimpan. Coba lagi.');
+        }
+        redirect('/doctor/therapies/' . $therapyId);
+    }
+
+    private function requireDoctor(\PDO $pdo): array
+    {
+        $doctor = (new DoctorRepository($pdo))->findForUser((int) current_user_id());
+        if ($doctor === null) {
+            http_response_code(403);
+            View::render('public/error', ['title' => 'Profil dokter tidak tersedia', 'message' => 'Hubungi Admin untuk memeriksa profil akun dokter.']);
+            exit;
+        }
+        return $doctor;
+    }
+
+    private function validatedTherapyData(array $input, bool $includeStatus): array
+    {
+        $data = [
+            'therapy_name' => is_string($input['therapy_name'] ?? null) ? trim($input['therapy_name']) : '',
+            'description' => is_string($input['description'] ?? null) ? trim($input['description']) : '',
+            'start_date' => is_string($input['start_date'] ?? null) ? $input['start_date'] : '',
+            'end_date' => is_string($input['end_date'] ?? null) ? $input['end_date'] : '',
+            'status' => is_string($input['status'] ?? null) ? $input['status'] : 'active',
+        ];
+        $errors = [
+            Validator::text($data['therapy_name'], 'Nama terapi', 150),
+            Validator::text($data['description'], 'Keterangan', 2000, false),
+            Validator::date($data['start_date'], 'Tanggal mulai'),
+            Validator::date($data['end_date'], 'Tanggal selesai', false),
+        ];
+        $error = $this->firstError($errors);
+        if ($error !== null) {
+            return ['error' => $error];
+        }
+        if ($data['end_date'] !== '' && $data['end_date'] < $data['start_date']) {
+            return ['error' => 'Tanggal selesai harus sama atau setelah tanggal mulai.'];
+        }
+        if ($data['end_date'] !== '' && $data['end_date'] < date('Y-m-d') && $data['status'] === 'active') {
+            return ['error' => 'Terapi dengan tanggal selesai yang sudah lewat harus ditandai selesai atau dibatalkan.'];
+        }
+        if ($includeStatus && Validator::oneOf($data['status'], ['active', 'completed', 'cancelled'], 'Status terapi') !== null) {
+            return ['error' => 'Pilih status terapi yang valid.'];
+        }
+        $data['end_date'] = $data['end_date'] ?: null;
+        return $data;
+    }
+
+    private function firstError(array $errors): ?string
+    {
+        foreach ($errors as $error) {
+            if ($error !== null) {
+                return $error;
+            }
+        }
+        return null;
+    }
+}

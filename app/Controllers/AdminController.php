@@ -1,0 +1,298 @@
+<?php
+declare(strict_types=1);
+
+namespace MedTrack\Controllers;
+
+use MedTrack\Core\Database;
+use MedTrack\Core\Logger;
+use MedTrack\Core\View;
+use MedTrack\Repositories\AssignmentRepository;
+use MedTrack\Repositories\AuditLogRepository;
+use MedTrack\Repositories\DoctorRepository;
+use MedTrack\Repositories\PatientRepository;
+use MedTrack\Repositories\UserRepository;
+use MedTrack\Services\Validator;
+use PDO;
+use Throwable;
+
+final class AdminController
+{
+    public function dashboard(): void
+    {
+        $pdo = Database::connection();
+        $counts = $pdo->query(
+            "SELECT r.role_name, COUNT(u.id) AS total,
+                    SUM(CASE WHEN u.status = 'active' THEN 1 ELSE 0 END) AS active_total
+             FROM roles r LEFT JOIN users u ON u.role_id = r.id
+             GROUP BY r.id, r.role_name ORDER BY r.id"
+        )->fetchAll();
+        View::render('admin/dashboard', [
+            'counts' => $counts,
+            'recentLogs' => (new AuditLogRepository($pdo))->recent(8),
+        ]);
+    }
+
+    public function users(): void
+    {
+        View::render('admin/users', ['users' => (new UserRepository(Database::connection()))->all()]);
+    }
+
+    public function roles(): void
+    {
+        $roles = Database::connection()->query(
+            'SELECT role_name, description, created_at FROM roles ORDER BY id'
+        )->fetchAll();
+        View::render('admin/roles', ['roles' => $roles]);
+    }
+
+    public function createUserForm(): void
+    {
+        View::render('admin/user-form', ['user' => null, 'formTitle' => 'Tambah akun']);
+    }
+
+    public function editUserForm(string $userId): void
+    {
+        $user = (new UserRepository(Database::connection()))->findById((int) $userId);
+        if ($user === null) {
+            http_response_code(404);
+            View::render('public/error', ['title' => 'Akun tidak ditemukan', 'message' => 'Akun yang dipilih tidak tersedia.']);
+            return;
+        }
+        View::render('admin/user-form', ['user' => $user, 'formTitle' => 'Ubah akun']);
+    }
+
+    public function storeUser(): void
+    {
+        $pdo = Database::connection();
+        $data = $this->validatedUserData($_POST, true);
+        if (isset($data['errors'])) {
+            flash('error', implode(' ', $data['errors']));
+            redirect('/admin/users/create');
+        }
+
+        $users = new UserRepository($pdo);
+        if ($users->usernameOrEmailExists($data['username'], $data['email'])) {
+            flash('error', 'Username atau email sudah digunakan.');
+            redirect('/admin/users/create');
+        }
+
+        try {
+            $userId = $users->create($data);
+            (new AuditLogRepository($pdo))->record(current_user_id(), 'user_created', 'user', $userId, 'Account created with role ' . $data['role_name'] . '.');
+            flash('success', 'Akun berhasil dibuat.');
+            redirect('/admin/users');
+        } catch (Throwable $exception) {
+            Logger::error('Account creation failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Akun belum dapat dibuat. Periksa apakah kode pasien/dokter sudah digunakan.');
+            redirect('/admin/users/create');
+        }
+    }
+
+    public function updateUser(string $userId): void
+    {
+        $pdo = Database::connection();
+        $id = (int) $userId;
+        $users = new UserRepository($pdo);
+        if ($users->findById($id) === null) {
+            flash('error', 'Akun tidak ditemukan.');
+            redirect('/admin/users');
+        }
+
+        $data = $this->validatedUserData($_POST, false);
+        if (isset($data['errors'])) {
+            flash('error', implode(' ', $data['errors']));
+            redirect('/admin/users/' . $id . '/edit');
+        }
+        if ($users->usernameOrEmailExists($data['username'], $data['email'], $id)) {
+            flash('error', 'Username atau email sudah digunakan akun lain.');
+            redirect('/admin/users/' . $id . '/edit');
+        }
+
+        $newPassword = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
+        if ($newPassword !== '' && Validator::password($newPassword) !== null) {
+            flash('error', Validator::password($newPassword));
+            redirect('/admin/users/' . $id . '/edit');
+        }
+
+        try {
+            $users->update($id, $data);
+            if ($newPassword !== '') {
+                $users->updatePassword($id, password_hash($newPassword, PASSWORD_DEFAULT));
+            }
+            (new AuditLogRepository($pdo))->record(current_user_id(), 'user_updated', 'user', $id, 'Account information updated.');
+            flash('success', 'Informasi akun berhasil diperbarui.');
+            redirect('/admin/users');
+        } catch (Throwable $exception) {
+            Logger::error('Account update failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Informasi akun belum dapat diperbarui. Periksa kembali data dan kode profil.');
+            redirect('/admin/users/' . $id . '/edit');
+        }
+    }
+
+    public function updateUserStatus(string $userId): void
+    {
+        $id = (int) $userId;
+        $status = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
+        if ($id === current_user_id() && $status === 'inactive') {
+            flash('error', 'Kamu tidak dapat menonaktifkan akun yang sedang digunakan.');
+            redirect('/admin/users');
+        }
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            flash('error', 'Status akun tidak valid.');
+            redirect('/admin/users');
+        }
+
+        try {
+            $pdo = Database::connection();
+            (new UserRepository($pdo))->setStatus($id, $status);
+            (new AuditLogRepository($pdo))->record(current_user_id(), 'user_status_changed', 'user', $id, 'Account status changed to ' . $status . '.');
+            flash('success', 'Status akun berhasil diperbarui.');
+        } catch (Throwable $exception) {
+            if ($exception->getMessage() !== 'Setidaknya satu akun Admin aktif harus tersedia.') {
+                Logger::error('Account status update failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            }
+            flash('error', $exception->getMessage() === 'Setidaknya satu akun Admin aktif harus tersedia.'
+                ? $exception->getMessage()
+                : 'Status akun belum dapat diperbarui.');
+        }
+        redirect('/admin/users');
+    }
+
+    public function assignments(): void
+    {
+        $pdo = Database::connection();
+        View::render('admin/assignments', [
+            'doctors' => (new DoctorRepository($pdo))->allForAssignment(),
+            'patients' => (new PatientRepository($pdo))->allForAssignment(),
+            'assignments' => (new AssignmentRepository($pdo))->all(),
+        ]);
+    }
+
+    public function storeAssignment(): void
+    {
+        $doctorId = filter_var($_POST['doctor_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patientId = filter_var($_POST['patient_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($doctorId === false || $patientId === false) {
+            flash('error', 'Pilih dokter dan pasien yang valid.');
+            redirect('/admin/assignments');
+        }
+
+        try {
+            $pdo = Database::connection();
+            $pdo->beginTransaction();
+            $assignmentId = (new AssignmentRepository($pdo))->assign(
+                (int) $doctorId,
+                (int) $patientId,
+                (int) current_user_id()
+            );
+            if ($assignmentId !== null) {
+                (new AuditLogRepository($pdo))->record(current_user_id(), 'patient_assigned', 'doctor_patient', $assignmentId, 'Doctor-patient access assignment created.');
+            }
+            $pdo->commit();
+            flash($assignmentId !== null ? 'success' : 'info', $assignmentId !== null
+                ? 'Penugasan dokter dan pasien berhasil dibuat.'
+                : 'Penugasan tersebut sudah tersedia.');
+        } catch (Throwable $exception) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Logger::error('Doctor-patient assignment failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Penugasan belum dapat dibuat. Pastikan akun dokter dan pasien aktif.');
+        }
+        redirect('/admin/assignments');
+    }
+
+    public function revokeAssignment(string $assignmentId): void
+    {
+        $id = filter_var($assignmentId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            flash('error', 'Penugasan tidak ditemukan.');
+            redirect('/admin/assignments');
+        }
+
+        try {
+            $pdo = Database::connection();
+            $pdo->beginTransaction();
+            if ((new AssignmentRepository($pdo))->revoke((int) $id)) {
+                (new AuditLogRepository($pdo))->record(current_user_id(), 'patient_assignment_revoked', 'doctor_patient', (int) $id, 'Doctor-patient access assignment revoked.');
+                $revoked = true;
+            } else {
+                $revoked = false;
+            }
+            $pdo->commit();
+            flash($revoked ? 'success' : 'info', $revoked
+                ? 'Akses dokter ke pasien berhasil dicabut. Riwayat terapi tetap tersimpan.'
+                : 'Penugasan tersebut sudah tidak aktif.');
+        } catch (Throwable $exception) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Logger::error('Doctor-patient assignment revocation failed.', ['exception' => get_class($exception), 'code' => $exception->getCode()]);
+            flash('error', 'Akses dokter belum dapat dicabut.');
+        }
+        redirect('/admin/assignments');
+    }
+
+    public function auditLogs(): void
+    {
+        View::render('admin/audit-logs', [
+            'logs' => (new AuditLogRepository(Database::connection()))->recent(150),
+        ]);
+    }
+
+    private function validatedUserData(array $input, bool $includePassword): array
+    {
+        $errors = [];
+        $data = [
+            'username' => is_string($input['username'] ?? null) ? trim($input['username']) : '',
+            'email' => is_string($input['email'] ?? null) ? mb_strtolower(trim($input['email'])) : '',
+            'full_name' => is_string($input['full_name'] ?? null) ? trim($input['full_name']) : '',
+            'role_name' => is_string($input['role_name'] ?? null) ? $input['role_name'] : '',
+            'patient_code' => is_string($input['patient_code'] ?? null) ? trim($input['patient_code']) : '',
+            'doctor_code' => is_string($input['doctor_code'] ?? null) ? trim($input['doctor_code']) : '',
+            'birth_date' => is_string($input['birth_date'] ?? null) ? $input['birth_date'] : '',
+            'gender' => is_string($input['gender'] ?? null) ? $input['gender'] : '',
+        ];
+
+        foreach ([Validator::username($data['username']), Validator::email($data['email']), Validator::text($data['full_name'], 'Nama lengkap', 150)] as $error) {
+            if ($error !== null) {
+                $errors[] = $error;
+            }
+        }
+        if (Validator::oneOf($data['role_name'], ['admin', 'doctor', 'patient'], 'Role') !== null) {
+            $errors[] = 'Pilih role yang valid.';
+        }
+
+        if ($includePassword) {
+            $password = is_string($input['password'] ?? null) ? $input['password'] : '';
+            $passwordError = Validator::password($password);
+            if ($passwordError !== null) {
+                $errors[] = $passwordError;
+            } else {
+                $data['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+            }
+        }
+
+        if ($data['role_name'] === 'patient') {
+            if (!preg_match('/\A[a-zA-Z0-9-]{3,50}\z/', $data['patient_code'])) {
+                $errors[] = 'Kode pasien harus terdiri dari 3–50 huruf, angka, atau tanda hubung.';
+            }
+            if ($data['birth_date'] !== '' && Validator::date($data['birth_date'], 'Tanggal lahir') !== null) {
+                $errors[] = 'Tanggal lahir tidak valid.';
+            } elseif ($data['birth_date'] !== '' && $data['birth_date'] > date('Y-m-d')) {
+                $errors[] = 'Tanggal lahir tidak boleh berada di masa depan.';
+            }
+            if (!in_array($data['gender'], ['', 'Laki-laki', 'Perempuan', 'Lainnya'], true)) {
+                $errors[] = 'Pilihan jenis kelamin tidak valid.';
+            }
+        }
+        if ($data['role_name'] === 'doctor' && !preg_match('/\A[a-zA-Z0-9-]{3,50}\z/', $data['doctor_code'])) {
+            $errors[] = 'Kode dokter harus terdiri dari 3–50 huruf, angka, atau tanda hubung.';
+        }
+
+        if ($errors !== []) {
+            return ['errors' => $errors];
+        }
+        return $data;
+    }
+}

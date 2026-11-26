@@ -1,0 +1,149 @@
+# MedTrack
+
+MedTrack is an Indonesian-language web application for medication schedule tracking and therapy history. It has Admin, Doctor, and Patient roles. It records patient-submitted confirmations and calculates adherence from schedules that have come due; it does not diagnose conditions or recommend treatment.
+
+## Stack
+
+- PHP 8.3 or newer with PDO MySQL and `mbstring`
+- MySQL 8 or MariaDB 10.6 or newer
+- HTML, CSS, JavaScript, and locally bundled Bootstrap 5.3.9
+- PHP sessions for authentication; PDO prepared statements for database access
+- No Composer packages are required
+
+Bootstrap is pinned and served from `public/assets/vendor/bootstrap/`, so browser requests do not go to a CDN. Its MIT license is included beside the stylesheet.
+
+## UI design
+
+The PHP views use the Stage 4 blue and teal design tokens, clear text labels for schedule states, keyboard focus styles, and responsive navigation. Signed-in users see a desktop sidebar that becomes a collapsible menu on smaller screens. The Admin role page is read-only because Stage 3 defines three fixed roles; Admin assigns those roles while creating or editing accounts.
+
+User and patient search, plus audit log search and date filters, run in the browser over the rows already loaded. The audit page currently loads the 150 most recent events and paginates those results.
+
+## Requirements
+
+Install or enable:
+
+- PHP 8.3+ extensions: `pdo_mysql`, `mbstring`, `session`, and `openssl`
+- MySQL 8+ or MariaDB 10.6+
+- A web server with PHP support, or PHP's built-in development server
+
+The source code and configuration are outside the web root. Configure the web server document root as this project's `public/` directory.
+
+## Local setup
+
+1. Copy `.env.example` to `.env` and set the local database connection values. `.env` is ignored by Git and is loaded by the application; do not commit it.
+
+2. Import the Stage 3 baseline with a database administrator. It creates `medtrack`, all 11 tables, and the three initial roles:
+
+   ```bash
+   mysql -u root -p < database/medtrack.sql
+   ```
+
+3. Create a dedicated database user using your MySQL/MariaDB administration tool. Use a strong private password in place of the placeholder and grant the application account only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `medtrack`.
+
+   ```sql
+   CREATE USER 'medtrack_app'@'localhost' IDENTIFIED BY 'REPLACE_WITH_A_PRIVATE_RANDOM_PASSWORD';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON medtrack.* TO 'medtrack_app'@'localhost';
+   ```
+
+4. Set `MEDTRACK_DB_HOST`, `MEDTRACK_DB_PORT`, `MEDTRACK_DB_NAME`, `MEDTRACK_DB_USER`, and `MEDTRACK_DB_PASSWORD` in `.env` to match the database user. Use the same private password created above. `MEDTRACK_DB_NAME` defaults to `medtrack`. Confirm the connection before creating the first Admin:
+
+   ```bash
+   php scripts/check_database.php
+   ```
+
+   This CLI check executes `SELECT 1`; it does not modify the database.
+
+5. Create the first Admin account. These prompts keep the password out of shell history:
+
+   ```bash
+   read -r -p "Initial Admin username: " MEDTRACK_INITIAL_ADMIN_USERNAME
+   read -r -p "Initial Admin email: " MEDTRACK_INITIAL_ADMIN_EMAIL
+   read -r -p "Initial Admin name: " MEDTRACK_INITIAL_ADMIN_NAME
+   read -r -s -p "Initial Admin password (12+ characters): " MEDTRACK_INITIAL_ADMIN_PASSWORD
+   printf '\n'
+   export MEDTRACK_INITIAL_ADMIN_USERNAME MEDTRACK_INITIAL_ADMIN_EMAIL MEDTRACK_INITIAL_ADMIN_NAME MEDTRACK_INITIAL_ADMIN_PASSWORD
+   php scripts/create_admin.php
+   unset MEDTRACK_INITIAL_ADMIN_PASSWORD
+   ```
+
+   The setup script refuses to create a second initial Admin. Use the Admin dashboard for later accounts.
+
+6. Start the local server from the project root:
+
+   ```bash
+   php -S 127.0.0.1:8000 -t public public/router.php
+   ```
+
+7. Open `http://127.0.0.1:8000`. Sign in as Admin, create Doctor and Patient accounts, then add their access assignment under **Penugasan**. Doctors can create therapies and schedules for assigned patients.
+
+### Upgrade from the earlier project schema
+
+For a database created with migrations `001` and `002`, back it up first and test the upgrade on a copy. Migration `003_stage3_schema.sql` expects both earlier migrations to be present. To move an old `medtrack_db` database into the Stage 3 database name, export its tables, import them into `medtrack`, then run:
+
+```bash
+mysqldump -u root -p medtrack_db > storage/backups/medtrack-before-stage3.sql
+mysql -u root -p -e "CREATE DATABASE medtrack CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+mysql -u root -p medtrack < storage/backups/medtrack-before-stage3.sql
+mysql -u root -p medtrack < database/migrations/003_stage3_schema.sql
+```
+
+The migration copies profile names to `users.name`, then removes redundant profile name columns, renames the role and date/note fields, and drops the transient `login_attempts` table and legacy `medication_logs.created_at` column. Login throttling now uses a private file under `storage/rate-limits/`. Keep the backup until the upgraded app has been checked.
+
+## Configuration
+
+Available environment values are listed in `.env.example`. The application defaults to `Asia/Jakarta`. Set `MEDTRACK_FORCE_SECURE_COOKIES=true` when HTTPS terminates at a reverse proxy and PHP cannot detect HTTPS directly. Database credentials must stay outside `public/` and source control.
+
+The Stage 3 baseline creates the fixed role keys `admin`, `doctor`, and `patient`. Role changes are restricted to these values. The Admin manages accounts and access assignments but does not see or edit therapy data. The canonical schema is `database/medtrack.sql`; `database/migrations/001_initial_schema.sql` and `002_erd_attributes.sql` remain as the upgrade starting point for older installs.
+
+Medication frequency and usage dates belong to `therapy_medications`; each schedule batch stores individual dated events. Frequency stores a pattern and times, for example `weekly:1,3,5@08:00,20:00` (Monday, Wednesday, Friday); if schedule batches use different patterns or times it becomes `custom`. Login throttling data is stored outside the database in a private file under `storage/rate-limits/`, so the schema remains at 11 tables.
+
+Design decisions: schedules store individual events rather than recurrence rules; removing a doctor-patient assignment deletes the current access relation and keeps the action in the append-only audit log; therapy medication entries are retained as history, so a regimen change should be recorded in a new therapy instead of rewriting old schedule and confirmation records. A schedule without a log is still pending, while adherence counts it only after it is due. Account removal is handled by setting the account inactive so related history remains intact.
+
+## Security controls
+
+- Passwords are stored with PHP `password_hash()` and checked with `password_verify()`.
+- Session IDs rotate after login; idle sessions expire after 30 minutes. Cookies are HttpOnly and SameSite, and Secure when served over HTTPS.
+- Every POST route checks a CSRF token. GET routes do not change application data.
+- Role checks and doctor/patient ownership checks run on the server for every protected request.
+- Login failures are rate limited. Login messages do not identify whether a username exists.
+- PDO runs with native prepared statements. User-controlled values are validated and HTML output is escaped.
+- Errors shown to users are generic. Technical errors are written to `storage/logs/`, which is outside the web root. Login rate-limit data is kept in `storage/rate-limits/`; ensure both private storage directories are not web-accessible. Audit logs omit passwords and session tokens.
+- Use simulated records only for development and demonstrations. For deployment, use HTTPS, disable PHP `display_errors`, use private environment variables and least-privilege database credentials, restrict file permissions, and test the backup/restore process.
+
+## Testing and security review
+
+Run the built-in checks:
+
+```bash
+php tests/run.php
+find app config public scripts tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+php scripts/check_database.php
+```
+
+`tests/security-checklist.md` maps the PRD's ST-01 through ST-10 checks to manual steps. The current test runner covers input validation, HTML escaping, login throttling, schedule generation, and adherence calculation without needing a database. End-to-end checks require `pdo_mysql` and a running isolated MySQL/MariaDB database.
+
+## Backups
+
+Keep backups outside `public/`. For local development, the following creates a private, timestamped SQL backup and prompts for the database password:
+
+```bash
+mkdir -p storage/backups
+chmod 700 storage/backups
+mysqldump --single-transaction -h 127.0.0.1 -u medtrack_app -p medtrack > "storage/backups/medtrack-$(date +%Y%m%d-%H%M%S).sql"
+chmod 600 storage/backups/*.sql
+```
+
+Test restoration into a separate database before relying on a backup. The application does not automatically schedule backups.
+
+## Main project structure
+
+```text
+app/                Controllers, middleware, repositories, services, views, and core utilities
+config/             Application and database configuration
+database/            Stage 3 schema and earlier upgrade migrations
+public/             Web root, local assets, and front controller
+routes/             HTTP route definitions
+scripts/            Database check and initial Admin setup
+storage/            Private logs and backup location
+tests/              Built-in checks and security test checklist
+```
