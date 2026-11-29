@@ -48,16 +48,21 @@ Semua route perubahan data menggunakan POST dan pemeriksaan CSRF terpusat di Rou
 | `database/migrations/` | Jalur upgrade schema dari tahapan sebelumnya |
 | `public/` | Document root: front controller dan asset publik |
 | `routes/web.php` | Daftar method, path, handler, dan role yang diizinkan |
-| `scripts/` | Pemeriksaan koneksi/schema dan pembuatan Admin awal |
+| `scripts/` | Migration, backup, release, Admin awal, demo, dan pengingat |
+| `deploy/` | Konfigurasi Nginx dan inisialisasi MySQL untuk container |
 | `storage/logs/` | Log aplikasi privat, bukan bagian dari document root |
 | `storage/rate-limits/` | Penyimpanan rate limit login privat |
 | `storage/backups/` | Lokasi backup lokal privat bila digunakan |
 | `tests/` | Runner pemeriksaan, checklist keamanan, dan laporan Stage 11 |
 | `docs/` | Panduan deployment, teknis, dan pengguna |
 
+### Request, response, and session wrappers
+
+Controllers read HTTP inputs through Request. Response centralizes status codes, HTML/JSON/CSV output, and safe redirects. Session wraps session state so controllers do not directly access PHP superglobals. CSV output prefixes spreadsheet formulas so downloaded reports open as text.
+
 ## 5. Model data / ERD ringkas
 
-Schema memiliki 11 tabel inti:
+Schema memiliki 13 tabel aplikasi (11 inti dan 2 operasional):
 
 | Tabel | Fungsi dan relasi utama |
 |---|---|
@@ -72,6 +77,8 @@ Schema memiliki 11 tabel inti:
 | `medication_schedules` | Jadwal per tanggal dan waktu; unik per item obat, tanggal, dan waktu |
 | `medication_logs` | Satu laporan `taken` atau `skipped` untuk jadwal; `schedule_id` unik |
 | `audit_logs` | Aktor, tindakan, objek, waktu, dan IP jika tersedia |
+| `password_reset_tokens` | Hash token sekali pakai, waktu kedaluwarsa, dan status pemakaian |
+| `reminder_deliveries` | Status dan jumlah percobaan email pengingat unik per jadwal |
 
 Hubungan inti: Pasien dan Dokter memiliki terapi; terapi memiliki item obat; item obat menghasilkan banyak jadwal; satu jadwal memiliki nol atau satu log konfirmasi. Log tanpa record berarti belum ada laporan, bukan otomatis berarti obat dilewati.
 
@@ -133,6 +140,16 @@ Semua route POST harus membawa token CSRF. Role route ditentukan di `routes/web.
 
 Route pasien/dokter yang tidak terdaftar tidak boleh ditambahkan di web server sebagai file statis atau alias yang melewati Router.
 
+### Additional public and report routes
+
+| Method | Route | Role/fungsi |
+|---|---|---|
+| GET/POST | /forgot-password | Publik: meminta email reset password dengan respons generik |
+| GET/POST | /reset-password | Publik: menampilkan dan menyelesaikan reset dengan token sekali pakai |
+| GET | /health | Publik: readiness minimal yang memeriksa koneksi database |
+| GET | /admin/audit-logs.csv | Admin: ekspor audit sesuai filter dengan batas baris |
+| GET | /doctor/reports/adherence.csv | Dokter: ekspor ringkasan pasien sesuai penugasan |
+
 ## 8. Kontrol keamanan
 
 - Password disimpan sebagai hash; login memakai pesan generik dan pembatasan percobaan.
@@ -156,4 +173,4 @@ find app config public scripts tests -type f -name '*.php' -print0 | xargs -0 -n
 php scripts/check_database.php
 ```
 
-`scripts/check_database.php` melakukan `SELECT 1` dan memeriksa 11 tabel wajib. Skrip tersebut tidak mengubah database.
+`scripts/check_database.php` melakukan `SELECT 1` dan memeriksa 13 tabel wajib. Skrip tersebut tidak mengubah database.

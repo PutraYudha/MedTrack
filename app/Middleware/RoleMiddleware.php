@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MedTrack\Middleware;
 
 use MedTrack\Core\View;
+use MedTrack\Core\Response;
 
 final class RoleMiddleware
 {
@@ -13,7 +14,7 @@ final class RoleMiddleware
             return;
         }
 
-        http_response_code(403);
+        Response::setStatus(403);
         View::render('public/error', [
             'title' => 'Akses ditolak',
             'message' => 'Akun kamu tidak memiliki akses ke halaman ini.',

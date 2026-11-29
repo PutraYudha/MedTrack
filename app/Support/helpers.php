@@ -8,29 +8,36 @@ function e(mixed $value): string
 
 function redirect(string $path): never
 {
-    header('Location: ' . $path, true, 303);
-    exit;
+    \MedTrack\Core\Response::redirect($path);
 }
 
 function flash(string $key, ?string $message = null): ?string
 {
     if ($message !== null) {
-        $_SESSION['_flash'][$key] = $message;
+        $messages = \MedTrack\Core\Session::get('_flash', []);
+        $messages = is_array($messages) ? $messages : [];
+        $messages[$key] = $message;
+        \MedTrack\Core\Session::set('_flash', $messages);
         return null;
     }
 
-    $value = $_SESSION['_flash'][$key] ?? null;
-    unset($_SESSION['_flash'][$key]);
+    $messages = \MedTrack\Core\Session::get('_flash', []);
+    $messages = is_array($messages) ? $messages : [];
+    $value = $messages[$key] ?? null;
+    unset($messages[$key]);
+    \MedTrack\Core\Session::set('_flash', $messages);
     return is_string($value) ? $value : null;
 }
 
 function csrf_token(): string
 {
-    if (!isset($_SESSION['_csrf']) || !is_string($_SESSION['_csrf'])) {
-        $_SESSION['_csrf'] = bin2hex(random_bytes(32));
+    $token = \MedTrack\Core\Session::get('_csrf');
+    if (!is_string($token) || $token === '') {
+        $token = bin2hex(random_bytes(32));
+        \MedTrack\Core\Session::set('_csrf', $token);
     }
 
-    return $_SESSION['_csrf'];
+    return $token;
 }
 
 function csrf_field(): string
@@ -40,16 +47,16 @@ function csrf_field(): string
 
 function csrf_is_valid(): bool
 {
-    $submitted = $_POST['_csrf'] ?? null;
+    $submitted = \MedTrack\Core\Request::current()->post('_csrf');
+    $stored = \MedTrack\Core\Session::get('_csrf');
     return is_string($submitted)
-        && isset($_SESSION['_csrf'])
-        && is_string($_SESSION['_csrf'])
-        && hash_equals($_SESSION['_csrf'], $submitted);
+        && is_string($stored)
+        && hash_equals($stored, $submitted);
 }
 
 function current_user_id(): ?int
 {
-    $id = $_SESSION['user_id'] ?? null;
+    $id = \MedTrack\Core\Session::get('user_id');
     return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
 }
 

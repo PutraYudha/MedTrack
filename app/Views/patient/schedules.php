@@ -3,8 +3,8 @@ $title = 'Jadwal Obat';
 $now = new DateTimeImmutable('now');
 ?>
 <header class="page-heading"><div><span class="eyebrow">Ruang pasien</span><h1>Jadwal konsumsi obat</h1><p>Jadwal ini mengikuti informasi yang dimasukkan dokter.</p></div></header>
-<section class="content-card">
-    <?php if ($schedules === []): ?><div class="empty-state"><span class="empty-mark">+</span><h2>Belum ada jadwal obat</h2><p>Hubungi dokter yang menangani terapimu jika kamu mengharapkan jadwal.</p></div><?php else: ?>
+<section class="content-card glass-clinical">
+    <?php if ($schedules === []): ?><div class="empty-state"><span class="empty-mark" aria-hidden="true"></span><h2>Belum ada jadwal obat</h2><p>Hubungi dokter yang menangani terapimu jika kamu mengharapkan jadwal.</p></div><?php else: ?>
         <div class="table-wrap"><table class="table"><thead><tr><th>Tanggal dan waktu</th><th>Obat dan dosis</th><th>Terapi</th><th>Status</th><th>Konfirmasi</th></tr></thead><tbody>
             <?php foreach ($schedules as $schedule): ?>
                 <?php $scheduledAt = new DateTimeImmutable($schedule['schedule_date'] . ' ' . $schedule['schedule_time']); $canConfirm = $schedule['log_status'] === null && $scheduledAt <= $now && $schedule['therapy_status'] === 'active'; ?>

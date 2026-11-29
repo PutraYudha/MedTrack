@@ -7,6 +7,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use MedTrack\Core\Database;
 use MedTrack\Core\Logger;
+use MedTrack\Core\Request;
+use MedTrack\Core\Response;
 use MedTrack\Core\View;
 use MedTrack\Repositories\AuditLogRepository;
 use MedTrack\Repositories\MedicationRepository;
@@ -81,12 +83,13 @@ final class PatientController
     {
         $pdo = Database::connection();
         $patient = $this->requirePatient($pdo);
-        $status = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
+        $statusValue = Request::current()->post('status');
+        $status = is_string($statusValue) ? $statusValue : '';
         if (Validator::oneOf($status, ['taken', 'skipped'], 'Status konsumsi') !== null) {
             flash('error', 'Pilih konfirmasi yang valid.');
             redirect('/patient/schedules');
         }
-        $notes = $_POST['notes'] ?? '';
+        $notes = Request::current()->post('notes', '');
         if (!is_string($notes) || Validator::text($notes, 'Catatan', 500, false) !== null) {
             flash('error', 'Catatan tidak valid atau terlalu panjang.');
             redirect('/patient/schedules');
@@ -154,14 +157,14 @@ final class PatientController
         $pdo = Database::connection();
         $this->requirePatient($pdo);
         $user = (new UserRepository($pdo))->findById((int) current_user_id());
-        View::render('patient/profile', ['user' => $user]);
+        View::render('profile/show', ['user' => $user]);
     }
 
     private function requirePatient(\PDO $pdo): array
     {
         $patient = (new PatientRepository($pdo))->findForUser((int) current_user_id());
         if ($patient === null) {
-            http_response_code(403);
+            Response::setStatus(403);
             View::render('public/error', ['title' => 'Profil pasien tidak tersedia', 'message' => 'Hubungi Admin untuk memeriksa profil akun pasien.']);
             exit;
         }

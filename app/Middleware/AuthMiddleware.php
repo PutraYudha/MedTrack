@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MedTrack\Middleware;
 
 use MedTrack\Core\Database;
+use MedTrack\Core\Session;
 use MedTrack\Repositories\UserRepository;
 
 final class AuthMiddleware
@@ -18,18 +19,25 @@ final class AuthMiddleware
 
         $user = (new UserRepository(Database::connection()))->findActiveById($userId);
         if ($user === null) {
-            $_SESSION = [];
-            session_regenerate_id(true);
+            Session::clear();
+            Session::regenerate();
             flash('error', 'Akun tidak aktif atau sesi sudah berakhir.');
             redirect('/login');
         }
 
-        if (($_SESSION['user_role'] ?? null) !== $user['role_name']) {
-            session_regenerate_id(true);
+        if ((int) Session::get('session_version', -1) !== (int) $user['session_version']) {
+            Session::clear();
+            Session::regenerate();
+            flash('info', 'Password atau akses akun berubah. Silakan masuk kembali.');
+            redirect('/login');
         }
 
-        $_SESSION['user_role'] = $user['role_name'];
-        $_SESSION['user_name'] = $user['display_name'];
+        if (Session::get('user_role') !== $user['role_name']) {
+            Session::regenerate();
+        }
+
+        Session::set('user_role', $user['role_name']);
+        Session::set('user_name', $user['display_name']);
         RoleMiddleware::enforce((string) $user['role_name'], $allowedRoles);
     }
 }

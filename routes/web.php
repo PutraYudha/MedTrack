@@ -5,12 +5,14 @@ use MedTrack\Controllers\AdminController;
 use MedTrack\Controllers\AuthController;
 use MedTrack\Controllers\DoctorController;
 use MedTrack\Controllers\HomeController;
+use MedTrack\Controllers\HealthController;
 use MedTrack\Controllers\PatientController;
 use MedTrack\Controllers\ProfileController;
 use MedTrack\Core\Router;
 
 $router = new Router();
 $home = new HomeController();
+$health = new HealthController();
 $auth = new AuthController();
 $admin = new AdminController();
 $doctor = new DoctorController();
@@ -18,8 +20,13 @@ $patient = new PatientController();
 $profile = new ProfileController();
 
 $router->get('/', [$home, 'index']);
+$router->get('/health', [$health, 'status']);
 $router->get('/login', [$auth, 'showLogin']);
 $router->post('/login', [$auth, 'login']);
+$router->get('/forgot-password', [$auth, 'showForgotPassword']);
+$router->post('/forgot-password', [$auth, 'requestPasswordReset']);
+$router->get('/reset-password', [$auth, 'showResetPassword']);
+$router->post('/reset-password', [$auth, 'resetPassword']);
 $router->post('/logout', [$auth, 'logout']);
 $router->get('/profile', [$profile, 'show'], ['admin', 'doctor', 'patient']);
 
@@ -38,9 +45,11 @@ $router->get('/admin/assignments', [$admin, 'assignments'], ['admin']);
 $router->post('/admin/assignments', [$admin, 'storeAssignment'], ['admin']);
 $router->post('/admin/assignments/{assignmentId}/revoke', [$admin, 'revokeAssignment'], ['admin']);
 $router->get('/admin/audit-logs', [$admin, 'auditLogs'], ['admin']);
+$router->get('/admin/audit-logs.csv', [$admin, 'exportAuditLogs'], ['admin']);
 
 $router->get('/doctor', [$doctor, 'dashboard'], ['doctor']);
 $router->get('/doctor/patients', [$doctor, 'patients'], ['doctor']);
+$router->get('/doctor/reports/adherence.csv', [$doctor, 'exportAdherence'], ['doctor']);
 $router->get('/doctor/patients/{patientId}', [$doctor, 'patientDetail'], ['doctor']);
 $router->get('/doctor/therapies/create', [$doctor, 'createTherapyForm'], ['doctor']);
 $router->post('/doctor/therapies', [$doctor, 'storeTherapy'], ['doctor']);

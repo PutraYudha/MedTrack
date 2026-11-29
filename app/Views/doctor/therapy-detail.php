@@ -5,7 +5,7 @@ $scheduleTimeLimit = (int) $scheduleConfig['max_daily_schedule_times'];
 $canManageMedication = $therapy['status'] === 'active' && ($therapy['end_date'] === null || $therapy['end_date'] >= date('Y-m-d'));
 ?>
 <header class="page-heading"><div><span class="eyebrow">Ruang dokter · Terapi</span><h1><?= e($therapy['therapy_name']) ?></h1><p>Pasien: <a href="/doctor/patients/<?= e($therapy['patient_id']) ?>"><?= e($therapy['patient_name']) ?></a> · <?= e($therapy['patient_code']) ?></p></div><a class="btn btn-outline-secondary" href="/doctor/patients/<?= e($therapy['patient_id']) ?>">Kembali ke pasien</a></header>
-<section class="content-card">
+<section class="content-card glass-clinical">
     <h2 class="section-title">Informasi terapi</h2>
     <form method="post" action="/doctor/therapies/<?= e($therapy['id']) ?>" class="form-stack">
         <?= csrf_field() ?>
@@ -14,7 +14,7 @@ $canManageMedication = $therapy['status'] === 'active' && ($therapy['end_date'] 
     </form>
 </section>
 
-<section class="content-card">
+<section class="content-card glass-clinical">
     <h2 class="section-title">Obat dan jadwal</h2>
     <?php if ($medications === []): ?><div class="empty-state"><h2>Belum ada obat pada terapi ini</h2><p>Tambahkan obat beserta dosis dan instruksi.</p></div><?php endif; ?>
     <?php foreach ($medications as $medication): ?>
@@ -33,10 +33,10 @@ $canManageMedication = $therapy['status'] === 'active' && ($therapy['end_date'] 
             && ($medication['usage_end_date'] === null || $medication['usage_end_date'] >= date('Y-m-d'))
             && $scheduleDefaultEnd >= $scheduleMinimum;
         ?>
-        <article class="medication-block">
+        <article class="medication-block glass-clinical">
             <div class="d-flex flex-wrap justify-content-between gap-2"><div><h3 class="h5 mb-1"><?= e($medication['medication_name']) ?></h3><p class="text-secondary mb-1"><?= e($medication['dosage']) ?></p><p class="small text-secondary mb-2"><?= e($medication['instructions'] ?: $medication['medication_description'] ?: 'Tidak ada instruksi tambahan.') ?></p><p class="small text-secondary mb-3">Pola jadwal: <?= e(display_frequency($medication['frequency'])) ?> · Periode penggunaan: <?= e(display_date($medication['usage_start_date'])) ?> – <?= e(display_date($medication['usage_end_date'])) ?></p></div></div>
             <?php if ($canManageMedicationPlan): ?>
-                <form method="post" action="/doctor/therapies/<?= e($therapy['id']) ?>/medications/<?= e($medication['therapy_medication_id']) ?>/schedules" class="schedule-builder">
+                <form method="post" action="/doctor/therapies/<?= e($therapy['id']) ?>/medications/<?= e($medication['therapy_medication_id']) ?>/schedules" class="schedule-builder glass-clinical">
                     <?= csrf_field() ?>
                     <h4 class="h6">Buat jadwal konsumsi</h4>
                     <div class="field-grid"><div><label class="form-label" for="start-<?= e($medication['therapy_medication_id']) ?>">Tanggal mulai</label><input class="form-control" id="start-<?= e($medication['therapy_medication_id']) ?>" type="date" name="start_date" value="<?= e($scheduleMinimum) ?>" min="<?= e($scheduleMinimum) ?>" <?= $medication['usage_end_date'] ? 'max="' . e(min($therapy['end_date'] ?? $medication['usage_end_date'], $medication['usage_end_date'])) . '"' : ($therapy['end_date'] ? 'max="' . e($therapy['end_date']) . '"' : '') ?> required></div><div><label class="form-label" for="end-<?= e($medication['therapy_medication_id']) ?>">Tanggal akhir</label><input class="form-control" id="end-<?= e($medication['therapy_medication_id']) ?>" type="date" name="end_date" value="<?= e($scheduleDefaultEnd) ?>" min="<?= e($scheduleMinimum) ?>" <?= $medication['usage_end_date'] ? 'max="' . e(min($therapy['end_date'] ?? $medication['usage_end_date'], $medication['usage_end_date'])) . '"' : ($therapy['end_date'] ? 'max="' . e($therapy['end_date']) . '"' : '') ?> required></div></div>
@@ -46,7 +46,7 @@ $canManageMedication = $therapy['status'] === 'active' && ($therapy['end_date'] 
                     <button class="btn btn-sm btn-primary" type="submit">Simpan jadwal</button>
                 </form>
             <?php endif; ?>
-            <div class="table-wrap mt-3"><table class="table table-sm"><thead><tr><th>Tanggal</th><th>Waktu</th><th>Konfirmasi</th><th>Catatan pasien</th></tr></thead><tbody><?php if ($medication['schedules'] === []): ?><tr><td colspan="4" class="text-secondary">Belum ada jadwal.</td></tr><?php else: ?><?php foreach ($medication['schedules'] as $schedule): ?><tr><td><?= e(display_date($schedule['schedule_date'])) ?></td><td><?= e(display_time($schedule['schedule_time'])) ?></td><td><?= $schedule['log_status'] ? e($schedule['log_status'] === 'taken' ? 'Dikonfirmasi' : 'Dilewati') : 'Belum dikonfirmasi' ?></td><td><?= e($schedule['notes'] ?: '—') ?></td></tr><?php endforeach; ?><?php endif; ?></tbody></table></div>
+            <div class="table-wrap mt-3"><table class="table table-sm"><thead><tr><th>Tanggal</th><th>Waktu</th><th>Konfirmasi</th><th>Catatan pasien</th></tr></thead><tbody><?php if ($medication['schedules'] === []): ?><tr><td colspan="4" class="text-secondary">Belum ada jadwal.</td></tr><?php else: ?><?php foreach ($medication['schedules'] as $schedule): ?><tr><td><?= e(display_date($schedule['schedule_date'])) ?></td><td><?= e(display_time($schedule['schedule_time'])) ?></td><td><?php if ($schedule['log_status'] === 'taken'): ?><span class="status-badge status-taken">Dikonfirmasi</span><?php elseif ($schedule['log_status'] === 'skipped'): ?><span class="status-badge status-skipped">Dilewati</span><?php else: ?><span class="status-badge status-pending">Belum dikonfirmasi</span><?php endif; ?></td><td><?= e($schedule['notes'] ?: '—') ?></td></tr><?php endforeach; ?><?php endif; ?></tbody></table></div>
         </article>
         <hr class="my-4">
     <?php endforeach; ?>

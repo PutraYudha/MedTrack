@@ -26,6 +26,25 @@ The configured database was not verified as an isolated security-test database, 
 | BUILD-01 | Code quality checks | 34 built-in checks passed; all PHP files passed `php -l`; `node --check public/assets/js/app.js` passed; `git diff --check` passed. | Lulus |
 | HTTP-01 | Public routes | Local smoke requests to `/` and `/login` returned HTTP 200. | Lulus |
 
+## Follow-up implementation validation — 2026-11-27
+
+After the audit fixes, the updated repository was checked separately from the Stage 11 HTTP security run above:
+
+| Check | Result |
+|---|---|
+| Modular unit suites | 39 checks passed across 6 suites |
+| PHP syntax and JavaScript syntax | All PHP files passed php -l; node --check public/assets/js/app.js passed |
+| Compose configuration and PHP-FPM image | Compose config validation and the PHP-FPM Docker image build passed |
+| Migration and schema checker | A temporary MariaDB instance recognized the canonical schema, then successfully applied migration 004 to a simulated Stage 3 schema; the checker found 13 required application tables |
+| HTTP smoke test against temporary schema | /, /login, /forgot-password, /health, favicon, and Apple touch icon returned HTTP 200 |
+| Backup CLI | A temporary schema dump completed and the generated SQL file had mode 0600 |
+| Docker database account | The MySQL initializer created an app account with CRUD permissions; a CREATE TABLE attempt was denied |
+| Report and reminder queries | Audit CSV selection, doctor-scoped adherence summaries, and an empty reminder run completed against temporary MariaDB |
+| SMTP transport | A local mock SMTP server accepted a message; no external email was sent |
+| Configured local MariaDB | The system MariaDB service was inactive during this follow-up. The configured local database was not backed up or migrated. |
+
+No real email was sent. SMTP delivery requires deployment credentials and was not exercised against an external relay. Authenticated role workflows and IDOR coverage remain open as listed below.
+
 ## Source review
 
 - Mutating routes are registered as `POST`, and the router validates the CSRF token before calling handlers.

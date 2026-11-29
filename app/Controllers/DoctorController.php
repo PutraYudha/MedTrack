@@ -8,6 +8,8 @@ use DateTimeZone;
 use InvalidArgumentException;
 use MedTrack\Core\Database;
 use MedTrack\Core\Logger;
+use MedTrack\Core\Request;
+use MedTrack\Core\Response;
 use MedTrack\Core\View;
 use MedTrack\Repositories\AuditLogRepository;
 use MedTrack\Repositories\DoctorRepository;
@@ -58,13 +60,36 @@ final class DoctorController
         ]);
     }
 
+    public function exportAdherence(): void
+    {
+        $pdo = Database::connection();
+        $doctor = $this->requireDoctor($pdo);
+        $config = require MEDTRACK_ROOT . '/config/app.php';
+        $patients = (new PatientRepository($pdo))->listForDoctor((int) $doctor['user_id']);
+        $summaries = (new AdherenceService($pdo, $config))->summariesForDoctorPatients((int) $doctor['user_id']);
+        $rows = [];
+        foreach (array_slice($patients, 0, (int) $config['export_max_rows']) as $patient) {
+            $summary = $summaries[(int) $patient['id']] ?? [];
+            $rows[] = [
+                $patient['patient_code'], $patient['full_name'], $summary['from_date'] ?? '', $summary['to_date'] ?? '',
+                $summary['due_count'] ?? 0, $summary['taken_count'] ?? 0, $summary['skipped_count'] ?? 0,
+                $summary['pending_count'] ?? 0,
+                ($summary['percentage'] ?? null) === null ? 'Belum ada data' : number_format((float) $summary['percentage'], 1, '.', '') . '%',
+            ];
+        }
+        Response::csv('medtrack-laporan-kepatuhan.csv', [
+            'Kode pasien', 'Nama pasien', 'Periode mulai', 'Periode akhir', 'Jadwal jatuh tempo',
+            'Dikonfirmasi', 'Dilewati', 'Belum dikonfirmasi', 'Kepatuhan',
+        ], $rows);
+    }
+
     public function patientDetail(string $patientId): void
     {
         $pdo = Database::connection();
         $doctor = $this->requireDoctor($pdo);
         $patient = (new PatientRepository($pdo))->findAssignedToDoctor((int) $patientId, (int) $doctor['user_id']);
         if ($patient === null) {
-            http_response_code(404);
+            Response::setStatus(404);
             View::render('public/error', ['title' => 'Pasien tidak ditemukan', 'message' => 'Pasien tidak tersedia dalam daftar tugas kamu.']);
             return;
         }
@@ -72,7 +97,7 @@ final class DoctorController
         View::render('doctor/patient-detail', [
             'patient' => $patient,
             'therapies' => (new TherapyRepository($pdo))->forDoctorPatient((int) $patient['id'], (int) $doctor['user_id']),
-            'adherence' => (new AdherenceService($pdo, require MEDTRACK_ROOT . '/config/app.php'))->summaryForPatient((int) $patient['id']),
+            'adherence' => (new AdherenceService($pdo, require MEDTRACK_ROOT . '/config/app.php'))->summaryForPatient((int) $patient['id'], (int) $doctor['user_id']),
             'logs' => (new ScheduleRepository($pdo))->recentLogsForPatient((int) $patient['id'], 12),
         ]);
     }
@@ -81,7 +106,7 @@ final class DoctorController
     {
         $pdo = Database::connection();
         $doctor = $this->requireDoctor($pdo);
-        $patientId = filter_var($_GET['patient_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patientId = filter_var(Request::current()->query('patient_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $patient = $patientId === false ? null : (new PatientRepository($pdo))->findAssignedToDoctor((int) $patientId, (int) $doctor['user_id']);
         if ($patient === null) {
             flash('error', 'Pilih pasien yang ditugaskan kepada kamu.');
@@ -94,14 +119,14 @@ final class DoctorController
     {
         $pdo = Database::connection();
         $doctor = $this->requireDoctor($pdo);
-        $patientId = filter_var($_POST['patient_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patientId = filter_var(Request::current()->post('patient_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $patient = $patientId === false ? null : (new PatientRepository($pdo))->findAssignedToDoctor((int) $patientId, (int) $doctor['user_id']);
         if ($patient === null) {
             flash('error', 'Pasien tidak ditemukan dalam daftar tugas kamu.');
             redirect('/doctor/patients');
         }
 
-        $data = $this->validatedTherapyData($_POST, false);
+        $data = $this->validatedTherapyData(Request::current()->postData(), false);
         if (isset($data['error'])) {
             flash('error', $data['error']);
             redirect('/doctor/therapies/create?patient_id=' . $patient['id']);
@@ -130,7 +155,7 @@ final class DoctorController
         $doctor = $this->requireDoctor($pdo);
         $therapy = (new TherapyRepository($pdo))->findForDoctor((int) $therapyId, (int) $doctor['user_id']);
         if ($therapy === null) {
-            http_response_code(404);
+            Response::setStatus(404);
             View::render('public/error', ['title' => 'Terapi tidak ditemukan', 'message' => 'Terapi tidak tersedia untuk pasien yang ditugaskan.']);
             return;
         }
@@ -159,7 +184,7 @@ final class DoctorController
             flash('error', 'Terapi tidak ditemukan.');
             redirect('/doctor/patients');
         }
-        $data = $this->validatedTherapyData($_POST, true);
+        $data = $this->validatedTherapyData(Request::current()->postData(), true);
         if (isset($data['error'])) {
             flash('error', $data['error']);
             redirect('/doctor/therapies/' . $therapyId);
@@ -201,13 +226,13 @@ final class DoctorController
             redirect('/doctor/therapies/' . $therapyId);
         }
 
-        $medicationId = filter_var($_POST['medication_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $medicationId = filter_var(Request::current()->post('medication_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $data = [
-            'dosage' => is_string($_POST['dosage'] ?? null) ? trim($_POST['dosage']) : '',
-            'instructions' => is_string($_POST['instructions'] ?? null) ? trim($_POST['instructions']) : '',
-            'frequency' => is_string($_POST['frequency'] ?? null) ? $_POST['frequency'] : '',
-            'start_date' => is_string($_POST['start_date'] ?? null) ? $_POST['start_date'] : '',
-            'end_date' => is_string($_POST['end_date'] ?? null) ? $_POST['end_date'] : '',
+            'dosage' => is_string(Request::current()->post('dosage')) ? trim(Request::current()->post('dosage')) : '',
+            'instructions' => is_string(Request::current()->post('instructions')) ? trim(Request::current()->post('instructions')) : '',
+            'frequency' => is_string(Request::current()->post('frequency')) ? Request::current()->post('frequency') : '',
+            'start_date' => is_string(Request::current()->post('start_date')) ? Request::current()->post('start_date') : '',
+            'end_date' => is_string(Request::current()->post('end_date')) ? Request::current()->post('end_date') : '',
         ];
         $errors = [
             $medicationId === false ? 'Pilih obat dari katalog.' : null,
@@ -269,8 +294,8 @@ final class DoctorController
             redirect('/doctor/patients');
         }
 
-        $startDate = is_string($_POST['start_date'] ?? null) ? $_POST['start_date'] : '';
-        $endDate = is_string($_POST['end_date'] ?? null) ? $_POST['end_date'] : '';
+        $startDate = is_string(Request::current()->post('start_date')) ? Request::current()->post('start_date') : '';
+        $endDate = is_string(Request::current()->post('end_date')) ? Request::current()->post('end_date') : '';
         if (Validator::date($startDate, 'Tanggal mulai') !== null || Validator::date($endDate, 'Tanggal akhir') !== null) {
             flash('error', 'Rentang tanggal jadwal tidak valid.');
             redirect('/doctor/therapies/' . $therapyId);
@@ -283,13 +308,15 @@ final class DoctorController
             redirect('/doctor/therapies/' . $therapyId);
         }
 
-        $frequency = is_string($_POST['frequency'] ?? null) ? $_POST['frequency'] : '';
+        $frequencyValue = Request::current()->post('frequency');
+        $frequency = is_string($frequencyValue) ? $frequencyValue : '';
         if (Validator::oneOf($frequency, ['daily', 'weekly'], 'Frekuensi') !== null) {
             flash('error', 'Pilih frekuensi jadwal yang valid.');
             redirect('/doctor/therapies/' . $therapyId);
         }
-        $weekdays = is_array($_POST['weekdays'] ?? null) ? $_POST['weekdays'] : [];
-        $submittedTimes = $_POST['times'] ?? null;
+        $weekdaysValue = Request::current()->post('weekdays');
+        $weekdays = is_array($weekdaysValue) ? $weekdaysValue : [];
+        $submittedTimes = Request::current()->post('times');
         if (!is_array($submittedTimes)) {
             flash('error', 'Daftar waktu jadwal tidak valid.');
             redirect('/doctor/therapies/' . $therapyId);
@@ -349,7 +376,7 @@ final class DoctorController
     {
         $doctor = (new DoctorRepository($pdo))->findForUser((int) current_user_id());
         if ($doctor === null) {
-            http_response_code(403);
+            Response::setStatus(403);
             View::render('public/error', ['title' => 'Profil dokter tidak tersedia', 'message' => 'Hubungi Admin untuk memeriksa profil akun dokter.']);
             exit;
         }

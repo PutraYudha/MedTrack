@@ -1,0 +1,75 @@
+services:
+  app:
+    build: .
+    environment:
+      MEDTRACK_APP_NAME: ${MEDTRACK_APP_NAME:-MedTrack}
+      MEDTRACK_APP_URL: ${MEDTRACK_APP_URL:-http://127.0.0.1:8080}
+      MEDTRACK_ENV: ${MEDTRACK_ENV:-production}
+      MEDTRACK_DEBUG: ${MEDTRACK_DEBUG:-false}
+      MEDTRACK_TIMEZONE: ${MEDTRACK_TIMEZONE:-Asia/Jakarta}
+      MEDTRACK_DB_HOST: mysql
+      MEDTRACK_DB_PORT: 3306
+      MEDTRACK_DB_NAME: medtrack
+      MEDTRACK_DB_USER: ${MEDTRACK_DB_USER:?Set MEDTRACK_DB_USER in .env}
+      MEDTRACK_DB_PASSWORD: ${MEDTRACK_DB_PASSWORD:?Set MEDTRACK_DB_PASSWORD in .env}
+      MEDTRACK_FORCE_SECURE_COOKIES: ${MEDTRACK_FORCE_SECURE_COOKIES:-false}
+      MEDTRACK_MAIL_FROM: ${MEDTRACK_MAIL_FROM:-}
+      MEDTRACK_MAIL_HOST: ${MEDTRACK_MAIL_HOST:-}
+      MEDTRACK_MAIL_PORT: ${MEDTRACK_MAIL_PORT:-587}
+      MEDTRACK_MAIL_ENCRYPTION: ${MEDTRACK_MAIL_ENCRYPTION:-tls}
+      MEDTRACK_MAIL_USERNAME: ${MEDTRACK_MAIL_USERNAME:-}
+      MEDTRACK_MAIL_PASSWORD: ${MEDTRACK_MAIL_PASSWORD:-}
+      MEDTRACK_REMINDERS_ENABLED: ${MEDTRACK_REMINDERS_ENABLED:-false}
+      MEDTRACK_REMINDER_WINDOW_MINUTES: ${MEDTRACK_REMINDER_WINDOW_MINUTES:-10}
+      MEDTRACK_REMINDER_MAX_ATTEMPTS: ${MEDTRACK_REMINDER_MAX_ATTEMPTS:-3}
+      MEDTRACK_REMINDER_STALE_MINUTES: ${MEDTRACK_REMINDER_STALE_MINUTES:-15}
+      MEDTRACK_EXPORT_MAX_ROWS: ${MEDTRACK_EXPORT_MAX_ROWS:-10000}
+    volumes:
+      - medtrack_storage:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  nginx:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:${MEDTRACK_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./public:/var/www/html/public:ro
+      - ./deploy/nginx/site.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health | grep -q 'ok'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: medtrack
+      MYSQL_APP_USER: ${MEDTRACK_DB_USER:?Set MEDTRACK_DB_USER in .env}
+      MYSQL_APP_PASSWORD: ${MEDTRACK_DB_PASSWORD:?Set MEDTRACK_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MEDTRACK_DB_ROOT_PASSWORD:?Set MEDTRACK_DB_ROOT_PASSWORD in .env}
+    volumes:
+      - medtrack_database:/var/lib/mysql
+      - ./database/medtrack.sql:/docker-entrypoint-initdb.d/001-medtrack.sql:ro
+      - ./deploy/mysql/create-app-user.sh:/docker-entrypoint-initdb.d/002-create-app-user.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  medtrack_database:
+  medtrack_storage:

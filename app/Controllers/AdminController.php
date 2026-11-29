@@ -5,6 +5,8 @@ namespace MedTrack\Controllers;
 
 use MedTrack\Core\Database;
 use MedTrack\Core\Logger;
+use MedTrack\Core\Request;
+use MedTrack\Core\Response;
 use MedTrack\Core\View;
 use MedTrack\Repositories\AssignmentRepository;
 use MedTrack\Repositories\AuditLogRepository;
@@ -55,7 +57,7 @@ final class AdminController
 
     public function storeMedication(): void
     {
-        $data = $this->validatedMedicationData($_POST);
+        $data = $this->validatedMedicationData(Request::current()->postData());
         if (isset($data['errors'])) {
             flash('error', implode(' ', $data['errors']));
             redirect('/admin/medications');
@@ -99,7 +101,7 @@ final class AdminController
             redirect('/admin/medications');
         }
 
-        $data = $this->validatedMedicationData($_POST);
+        $data = $this->validatedMedicationData(Request::current()->postData());
         if (isset($data['errors'])) {
             flash('error', implode(' ', $data['errors']));
             redirect('/admin/medications');
@@ -134,7 +136,7 @@ final class AdminController
     {
         $user = (new UserRepository(Database::connection()))->findById((int) $userId);
         if ($user === null) {
-            http_response_code(404);
+            Response::setStatus(404);
             View::render('public/error', ['title' => 'Akun tidak ditemukan', 'message' => 'Akun yang dipilih tidak tersedia.']);
             return;
         }
@@ -144,7 +146,7 @@ final class AdminController
     public function storeUser(): void
     {
         $pdo = Database::connection();
-        $data = $this->validatedUserData($_POST, true);
+        $data = $this->validatedUserData(Request::current()->postData(), true);
         if (isset($data['errors'])) {
             flash('error', implode(' ', $data['errors']));
             redirect('/admin/users/create');
@@ -184,7 +186,7 @@ final class AdminController
             redirect('/admin/users');
         }
 
-        $data = $this->validatedUserData($_POST, false);
+        $data = $this->validatedUserData(Request::current()->postData(), false);
         if (isset($data['errors'])) {
             flash('error', implode(' ', $data['errors']));
             redirect('/admin/users/' . $id . '/edit');
@@ -194,7 +196,8 @@ final class AdminController
             redirect('/admin/users/' . $id . '/edit');
         }
 
-        $newPassword = is_string($_POST['new_password'] ?? null) ? $_POST['new_password'] : '';
+        $newPasswordValue = Request::current()->post('new_password');
+        $newPassword = is_string($newPasswordValue) ? $newPasswordValue : '';
         if ($newPassword !== '' && Validator::password($newPassword) !== null) {
             flash('error', Validator::password($newPassword));
             redirect('/admin/users/' . $id . '/edit');
@@ -232,7 +235,8 @@ final class AdminController
     public function updateUserStatus(string $userId): void
     {
         $id = (int) $userId;
-        $status = is_string($_POST['status'] ?? null) ? $_POST['status'] : '';
+        $statusValue = Request::current()->post('status');
+        $status = is_string($statusValue) ? $statusValue : '';
         if ($id === current_user_id() && $status === 'inactive') {
             flash('error', 'Kamu tidak dapat menonaktifkan akun yang sedang digunakan.');
             redirect('/admin/users');
@@ -275,8 +279,8 @@ final class AdminController
 
     public function storeAssignment(): void
     {
-        $doctorId = filter_var($_POST['doctor_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $patientId = filter_var($_POST['patient_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $doctorId = filter_var(Request::current()->post('doctor_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $patientId = filter_var(Request::current()->post('patient_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($doctorId === false || $patientId === false) {
             flash('error', 'Pilih dokter dan pasien yang valid.');
             redirect('/admin/assignments');
@@ -343,6 +347,48 @@ final class AdminController
         View::render('admin/audit-logs', [
             'logs' => (new AuditLogRepository(Database::connection()))->recent(150),
         ]);
+    }
+
+    public function exportAuditLogs(): void
+    {
+        $request = Request::current();
+        $rawSearch = $request->query('q', '');
+        $rawFrom = $request->query('from');
+        $rawTo = $request->query('to');
+        if (!is_string($rawSearch) || ($rawFrom !== null && !is_string($rawFrom)) || ($rawTo !== null && !is_string($rawTo))) {
+            Response::setStatus(400);
+            View::render('public/error', ['title' => 'Filter tidak valid', 'message' => 'Periksa filter laporan, lalu coba kembali.']);
+            return;
+        }
+        $search = trim($rawSearch);
+        $fromDate = $rawFrom === '' ? null : $rawFrom;
+        $toDate = $rawTo === '' ? null : $rawTo;
+        foreach ([$fromDate, $toDate] as $date) {
+            if ($date !== null && Validator::date($date, 'Tanggal') !== null) {
+                Response::setStatus(400);
+                View::render('public/error', ['title' => 'Filter tanggal tidak valid', 'message' => 'Pilih rentang tanggal yang benar, lalu coba kembali.']);
+                return;
+            }
+        }
+        if ($fromDate !== null && $toDate !== null && $fromDate > $toDate) {
+            Response::setStatus(400);
+            View::render('public/error', ['title' => 'Rentang tanggal tidak valid', 'message' => 'Tanggal awal harus sama atau sebelum tanggal akhir.']);
+            return;
+        }
+
+        $config = require MEDTRACK_ROOT . '/config/app.php';
+        $logs = (new AuditLogRepository(Database::connection()))->exportRows(
+            $search === '' ? null : mb_substr($search, 0, 120),
+            $fromDate,
+            $toDate,
+            (int) $config['export_max_rows']
+        );
+        Response::csv('medtrack-audit-log.csv', [
+            'Waktu', 'Pelaku', 'Aktivitas', 'Jenis objek', 'ID objek', 'Keterangan', 'Alamat IP',
+        ], array_map(static fn (array $log): array => [
+            $log['created_at'], $log['actor_name'], $log['action'], $log['entity_type'],
+            $log['entity_id'], $log['description'], $log['ip_address'],
+        ], $logs));
     }
 
     private function validatedUserData(array $input, bool $includePassword): array

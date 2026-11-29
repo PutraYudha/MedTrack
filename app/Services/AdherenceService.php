@@ -21,13 +21,16 @@ final class AdherenceService
         return round(min(max($taken, 0), $due) / $due * 100, 1);
     }
 
-    public function summaryForPatient(int $patientId): array
+    public function summaryForPatient(int $patientId, ?int $doctorUserId = null): array
     {
         $timezone = new DateTimeZone((string) $this->config['timezone']);
         $today = new DateTimeImmutable('today', $timezone);
         $now = new DateTimeImmutable('now', $timezone);
         $from = $today->modify('-' . max(0, (int) $this->config['adherence_period_days'] - 1) . ' days');
 
+        $doctorFilter = $doctorUserId === null
+            ? ''
+            : ' AND t.doctor_id = (SELECT id FROM doctors WHERE user_id = :doctor_user_id)';
         $statement = $this->pdo->prepare(
             "SELECT COUNT(s.id) AS due_count,
                     COALESCE(SUM(CASE WHEN ml.status = 'taken' THEN 1 ELSE 0 END), 0) AS taken_count,
@@ -41,10 +44,10 @@ final class AdherenceService
                AND s.schedule_date >= t.start_date
                AND (t.end_date IS NULL OR s.schedule_date <= t.end_date)
                AND (tm.start_date IS NULL OR s.schedule_date >= tm.start_date)
-               AND (tm.end_date IS NULL OR s.schedule_date <= tm.end_date)
+               AND (tm.end_date IS NULL OR s.schedule_date <= tm.end_date){$doctorFilter}
                AND (s.schedule_date < :today_time OR (s.schedule_date = :today_schedule AND s.schedule_time <= :current_time))"
         );
-        $statement->execute([
+        $parameters = [
             'log_patient_id' => $patientId,
             'patient_id' => $patientId,
             'from_date' => $from->format('Y-m-d'),
@@ -52,7 +55,11 @@ final class AdherenceService
             'today_time' => $today->format('Y-m-d'),
             'today_schedule' => $today->format('Y-m-d'),
             'current_time' => $now->format('H:i:s'),
-        ]);
+        ];
+        if ($doctorUserId !== null) {
+            $parameters['doctor_user_id'] = $doctorUserId;
+        }
+        $statement->execute($parameters);
         $row = $statement->fetch() ?: ['due_count' => 0, 'taken_count' => 0, 'skipped_count' => 0];
         $due = (int) $row['due_count'];
         $taken = (int) $row['taken_count'];
@@ -111,7 +118,7 @@ final class AdherenceService
              JOIN patients p ON p.id = dp.patient_id
              JOIN users pu ON pu.id = p.user_id AND pu.status = 'active'
              JOIN roles pr ON pr.id = pu.role_id AND pr.role_name = 'patient'
-             LEFT JOIN therapies t ON t.patient_id = p.id AND t.status <> 'cancelled'
+             LEFT JOIN therapies t ON t.patient_id = p.id AND t.doctor_id = d.id AND t.status <> 'cancelled'
              LEFT JOIN therapy_medications tm ON tm.therapy_id = t.id
              LEFT JOIN medication_schedules s ON s.therapy_medication_id = tm.id
                  AND s.schedule_date BETWEEN :from_date AND :today_date

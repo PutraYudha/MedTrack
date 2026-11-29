@@ -137,7 +137,16 @@ final class ScheduleRepository
             'today_time' => $now->format('Y-m-d'),
             'current_time' => $now->format('H:i:s'),
         ]);
-        return $statement->rowCount() === 1;
+        if ($statement->rowCount() !== 1) {
+            return false;
+        }
+
+        $cancelReminder = $this->pdo->prepare(
+            "UPDATE reminder_deliveries SET status = 'cancelled'
+             WHERE schedule_id = :schedule_id AND status <> 'sent'"
+        );
+        $cancelReminder->execute(['schedule_id' => $scheduleId]);
+        return true;
     }
 
     public function recentLogsForPatient(int $patientId, int $limit = 20): array

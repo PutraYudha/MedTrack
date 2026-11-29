@@ -16,7 +16,7 @@ MedTrack menyimpan informasi terapi dan laporan jadwal. Untuk demo akademik, gun
 1. Buka **Pengguna**, lalu pilih **Tambah akun**.
 2. Isi nama, username, email, role, dan kode profil yang diminta.
 3. Gunakan password awal minimal 12 karakter dan berikan kepada pemilik akun melalui kanal privat.
-4. Setelah akun dibuat, pengguna dapat masuk memakai username/email dan password tersebut. Jika password perlu diganti atau hilang, minta Admin memperbaruinya melalui pengelolaan akun; aplikasi belum menyediakan reset password mandiri.
+4. Setelah akun dibuat, pengguna dapat masuk memakai username/email dan password tersebut. Jika lupa password, pilih **Lupa password?** pada halaman Masuk. Masukkan email akun; jika akun aktif cocok, tautan pemulihan akan dikirim ke email tersebut. Tautan berlaku 30 menit dan hanya bisa dipakai sekali.
 
 Admin dapat memperbarui informasi, role sesuai kebijakan, dan status aktif/nonaktif. Akun tidak dihapus melalui UI agar relasi dan histori tetap terjaga. Sistem mencegah menonaktifkan Admin terakhir yang masih aktif.
 
@@ -33,7 +33,7 @@ Mencabut penugasan menghapus relasi akses saat ini dan dicatat di audit log. Adm
 
 - Buka **Data master obat** untuk menambah atau memperbarui nama/deskripsi katalog.
 - Obat katalog tidak dihapus agar riwayat terapi tetap mengacu pada data yang sama.
-- Buka **Audit log** untuk meninjau aktivitas. Audit mencatat aktor, tindakan, objek, waktu, dan IP jika tersedia. Jangan membagikan tangkapan layar yang berisi identitas atau IP tanpa penyamaran.
+- Buka **Audit log** untuk meninjau aktivitas. Audit mencatat aktor, tindakan, objek, waktu, dan IP jika tersedia. Gunakan filter untuk mencari catatan, lalu pilih **Unduh CSV** atau **Cetak / simpan PDF**. Laporan audit dapat memuat identitas dan IP; simpan dan bagikan melalui kanal yang sesuai.
 
 ## Panduan Dokter
 
@@ -61,6 +61,8 @@ MedTrack menyimpan waktu jadwal lokal sesuai zona waktu konfigurasi (default `As
 - Persentase dihitung sebagai jadwal jatuh tempo berstatus `taken` dibagi semua jadwal jatuh tempo pada periode yang ditampilkan.
 - Jadwal masa depan tidak dihitung. Jadwal tanpa log berarti belum ada laporan.
 - Konfirmasi adalah laporan mandiri Pasien, bukan bukti medis atau verifikasi fisik bahwa obat telah diminum.
+- Bila administrator mengaktifkan email pengingat, pengguna akan menerima email singkat saat jadwal mendekat. Rincian obat tetap dilihat setelah masuk ke aplikasi.
+- Dari daftar pasien, Dokter dapat memilih **Unduh laporan CSV** atau **Cetak / simpan PDF** untuk ringkasan periode kepatuhan.
 
 ## Panduan Pasien
 

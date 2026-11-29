@@ -25,6 +25,7 @@ final class AuthService
 
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
             (new UserRepository($this->pdo))->updatePassword((int) $user['id'], password_hash($password, PASSWORD_DEFAULT));
+            $user = (new UserRepository($this->pdo))->findByIdentity(trim($identity));
         }
 
         return $user;

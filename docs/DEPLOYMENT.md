@@ -24,6 +24,16 @@ Dokumen ini tidak menyatakan aplikasi telah dipasang di server produksi. Tahap 1
 - Document root web server harus diarahkan ke direktori `public/`.
 - Hak tulis hanya diperlukan untuk `storage/logs/`, `storage/rate-limits/`, dan `storage/backups/` jika backup lokal digunakan.
 
+## Menjalankan dengan Docker Compose
+
+1. Salin .env.example menjadi .env. Isi MEDTRACK_DB_PASSWORD dengan 64 karakter hex (dapat dibuat dengan openssl rand -hex 32) dan atur password unik untuk MEDTRACK_DB_ROOT_PASSWORD; jangan gunakan akun MySQL root sebagai akun aplikasi.
+2. Jalankan stack dari root repository dengan docker compose up --build -d.
+3. Buka http://127.0.0.1:8080. Atur MEDTRACK_HTTP_PORT bila port lokal itu sudah terpakai dan samakan MEDTRACK_APP_URL dengan alamat yang dipakai browser.
+
+Stack berisi PHP-FPM, Nginx, dan MySQL 8.4, dengan health check antar layanan serta volume persisten untuk database dan storage. Schema canonical diimpor otomatis hanya ketika volume database kosong. Skrip inisialisasi membuat akun aplikasi dengan hak CRUD saja; akun root MySQL tidak diberikan ke PHP. Perintah docker compose down mempertahankan volume. Stack ini melayani HTTP lokal saja; gunakan reverse proxy HTTPS yang dikelola operator untuk trafik eksternal.
+
+Untuk membuat Admin pertama, buka shell dengan docker compose exec app sh. Gunakan prompt password dari panduan setup README, lalu jalankan php scripts/create_admin.php. Jangan simpan password pada file compose atau shell history.
+
 ## Menjalankan demo lokal
 
 1. Salin `.env.example` menjadi `.env` dan isi koneksi database lokal. Jangan commit `.env`.
@@ -41,7 +51,7 @@ Dokumen ini tidak menyatakan aplikasi telah dipasang di server produksi. Tahap 1
    ```
 
 4. Atur `MEDTRACK_DB_HOST`, `MEDTRACK_DB_PORT`, `MEDTRACK_DB_NAME`, `MEDTRACK_DB_USER`, dan `MEDTRACK_DB_PASSWORD` di `.env`.
-5. Verifikasi koneksi sekaligus kelengkapan 11 tabel inti:
+5. Verifikasi koneksi sekaligus kelengkapan 13 tabel aplikasi:
 
    ```bash
    php scripts/check_database.php
@@ -93,6 +103,20 @@ Pada `MEDTRACK_ENV=production`, PHP error display dimatikan walaupun `MEDTRACK_D
 
 Jangan menambahkan password, private key, session ID, token, atau dump data ke repository. Batasi permission `.env` ke akun proses yang memerlukannya, misalnya `chmod 600 .env`. Hindari menyalin secret production ke komputer demo.
 
+## Email dan pengingat
+
+Atur MEDTRACK_MAIL_FROM dan salah satu transport email: host SMTP dengan port 587/STARTTLS atau 465/TLS, atau PHP mail() yang didukung MTA sistem. Kredensial SMTP harus memakai TLS. Untuk reset password, relay harus dapat mengirim ke alamat email pengguna.
+
+Pemulihan password memakai token acak sekali pakai, berlaku 30 menit, dan menyimpan hash token saja. Formulir memberikan pesan umum untuk akun yang ada dan tidak ada. Aktifkan MEDTRACK_REMINDERS_ENABLED=true hanya setelah transport email siap. Pengingat dikirim melalui CLI dan tidak mencantumkan nama atau dosis obat.
+
+Untuk menjalankan worker setiap lima menit, pasang cron pada host atau container scheduler:
+
+    */5 * * * * cd /srv/medtrack/current && php scripts/send_reminders.php >> /var/log/medtrack-reminders.log 2>&1
+
+Ganti path dan user proses sesuai host yang sebenarnya.
+
+Jika memakai Docker Compose dan PHP tidak terpasang pada host, cron dapat memanggil worker dalam container: docker compose exec -T app php scripts/send_reminders.php. Simpan log di lokasi privat.
+
 ## Web server dan file permission
 
 ### Apache
@@ -137,7 +161,9 @@ server {
 
 ## Database dan akun awal
 
-- Schema kanonis adalah `database/medtrack.sql`; schema membuat 11 tabel inti serta role `admin`, `doctor`, dan `patient`.
+Untuk database Stage 3 yang sudah berjalan, buat backup kemudian jalankan scripts/migrate.php agar fitur pemulihan password dan pengingat tersedia. Jalankan migrasi dengan kredensial admin sementara yang memiliki CREATE dan ALTER; ekspor MEDTRACK_MIGRATION_DB_USER dan MEDTRACK_MIGRATION_DB_PASSWORD sebelum menjalankan perintah, lalu hapus keduanya dari environment. Kredensial migrasi tidak perlu disimpan di file aplikasi.
+
+- Schema kanonis adalah `database/medtrack.sql`; schema membuat 13 tabel aplikasi serta role `admin`, `doctor`, dan `patient`.
 - Buat backup sebelum mengimpor schema atau menjalankan migration pada database berisi data.
 - Gunakan akun administrator database hanya untuk instalasi/migration. Jangan dipakai sebagai `MEDTRACK_DB_USER` aplikasi.
 - Aplikasi memerlukan hak CRUD (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) pada database MedTrack. Hak schema seperti `CREATE`, `ALTER`, dan `DROP` tidak dibutuhkan saat runtime.
@@ -145,7 +171,26 @@ server {
 
 ## Backup dan pemulihan
 
-Proyek belum menjadwalkan backup secara otomatis. Tetapkan jadwal, retensi, lokasi terlindungi, enkripsi saat disimpan/ditransfer, dan penanggung jawab sebelum menggunakan server permanen. Simpan backup di luar web root serta batasi aksesnya.
+Skrip backup membuat snapshot SQL bertimestamp di storage/backups, dengan permission direktori 0700 dan file 0600. Password DB diberikan ke mysqldump melalui file opsi sementara berpermission privat; skrip menghapus file kredensial itu saat selesai. Skrip tidak menghapus backup lama. Tetapkan jadwal, retensi, lokasi terlindungi, enkripsi saat disimpan/ditransfer, dan penanggung jawab sebelum menggunakan server permanen.
+
+Jalankan backup manual dengan php scripts/backup_database.php.
+
+Pada Docker Compose, gunakan klien MySQL yang sudah tersedia di container database. Perintah ini mengalirkan dump langsung ke file privat pada host:
+
+```bash
+install -d -m 700 storage/backups
+umask 077
+backup_file="storage/backups/medtrack-$(date +%Y%m%d-%H%M%S).sql"
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_APP_PASSWORD" mysqldump --single-transaction --skip-lock-tables --no-tablespaces --default-character-set=utf8mb4 -h 127.0.0.1 -u "$MYSQL_APP_USER" medtrack' > "$backup_file"
+test -s "$backup_file"
+chmod 600 "$backup_file"
+```
+
+Gunakan skrip PHP untuk instalasi host dengan klien dump yang kompatibel. Tetapkan proses terpisah untuk retensi dan salinan backup di lokasi terlindungi.
+
+Contoh jadwal backup harian pada host:
+
+    15 2 * * * cd /srv/medtrack/current && php scripts/backup_database.php >> /var/log/medtrack-backup.log 2>&1
 
 Contoh backup database menggunakan prompt password:
 
@@ -167,6 +212,8 @@ Setelah import ke database uji, periksa tabel, akun simulasi, relasi, dan jadwal
 | Tanggal | Jenis backup | Lokasi terlindungi | Status | Catatan |
 |---|---|---|---|---|
 | Belum dilakukan | Database | Belum ditentukan | Belum diuji | Isi setelah backup dan restore terpisah benar-benar dijalankan. |
+
+Endpoint /health mengembalikan status 200 dengan {"status":"ok"} saat database siap dan 503 dengan {"status":"unavailable"} jika pemeriksaan gagal. Respons tidak memuat nama database, host, atau detail exception.
 
 ## Pembaruan dan rollback
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MedTrack\Repositories;
 
 use PDO;
+use MedTrack\Core\Request;
 
 final class AuditLogRepository
 {
@@ -23,7 +24,7 @@ final class AuditLogRepository
             'entity_type' => $entityType === null ? null : mb_substr($entityType, 0, 100),
             'entity_id' => $entityId,
             'description' => $description,
-            'ip_address' => filter_var($_SERVER['REMOTE_ADDR'] ?? null, FILTER_VALIDATE_IP) ?: null,
+            'ip_address' => Request::current()->clientIp() === '0.0.0.0' ? null : Request::current()->clientIp(),
         ]);
     }
 
@@ -36,6 +37,34 @@ final class AuditLogRepository
              FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
              ORDER BY a.created_at DESC, a.id DESC LIMIT {$limit}"
         );
+        return $statement->fetchAll();
+    }
+
+    public function exportRows(?string $search, ?string $fromDate, ?string $toDate, int $limit): array
+    {
+        $limit = max(1, min($limit, 50000));
+        $conditions = [];
+        $parameters = [];
+        if ($search !== null && $search !== '') {
+            $conditions[] = "CONCAT_WS(' ', u.username, u.name, a.action, a.entity_type, a.entity_id, a.created_at, a.description, a.ip_address) LIKE :search";
+            $parameters['search'] = '%' . $search . '%';
+        }
+        if ($fromDate !== null) {
+            $conditions[] = 'a.created_at >= :from_date';
+            $parameters['from_date'] = $fromDate . ' 00:00:00';
+        }
+        if ($toDate !== null) {
+            $conditions[] = 'a.created_at < :to_date';
+            $parameters['to_date'] = (new \DateTimeImmutable($toDate))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
+        }
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+        $statement = $this->pdo->prepare(
+            "SELECT a.created_at, COALESCE(u.name, u.username, 'Sistem') AS actor_name,
+                    a.action, a.entity_type, a.entity_id, a.description, a.ip_address
+             FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id{$where}
+             ORDER BY a.created_at DESC, a.id DESC LIMIT {$limit}"
+        );
+        $statement->execute($parameters);
         return $statement->fetchAll();
     }
 }

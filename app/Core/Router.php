@@ -27,8 +27,9 @@ final class Router
 
     public function dispatch(): void
     {
-        $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-        $requestMethod = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+        $request = Request::current();
+        $requestPath = $request->path();
+        $requestMethod = $request->method();
 
         foreach ($this->routes as [$method, $routePath, $handler, $roles]) {
             $parameters = $this->match($routePath, $requestPath);
@@ -37,7 +38,7 @@ final class Router
             }
 
             if ($requestMethod === 'POST' && !csrf_is_valid()) {
-                http_response_code(419);
+                Response::setStatus(419);
                 View::render('public/error', ['title' => 'Sesi tidak valid', 'message' => 'Muat ulang halaman, lalu coba lagi.']);
                 return;
             }
@@ -54,7 +55,7 @@ final class Router
                     'exception' => get_class($exception),
                     'message' => $exception->getMessage(),
                 ]);
-                http_response_code(500);
+                Response::setStatus(500);
                 View::render('public/error', [
                     'title' => 'Terjadi kesalahan',
                     'message' => 'Permintaan belum dapat diproses. Silakan coba lagi.',
@@ -63,7 +64,7 @@ final class Router
             return;
         }
 
-        http_response_code(404);
+        Response::setStatus(404);
         View::render('public/error', ['title' => 'Halaman tidak ditemukan', 'message' => 'Halaman yang kamu cari tidak tersedia.']);
     }
 

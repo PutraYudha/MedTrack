@@ -15,7 +15,7 @@ final class UserRepository
     public function findActiveById(int $userId): ?array
     {
         $statement = $this->pdo->prepare(
-            "SELECT u.id, u.username, u.email, u.status, r.role_name,
+            "SELECT u.id, u.username, u.email, u.status, u.session_version, r.role_name,
                     COALESCE(u.name, u.username) AS display_name,
                     p.id AS patient_id, d.id AS doctor_id
              FROM users u
@@ -33,7 +33,7 @@ final class UserRepository
     public function findByIdentity(string $identity): ?array
     {
         $statement = $this->pdo->prepare(
-            'SELECT u.id, u.username, u.email, u.name AS full_name, u.password_hash, u.role_id, u.status, r.role_name
+            'SELECT u.id, u.username, u.email, u.name AS full_name, u.password_hash, u.session_version, u.role_id, u.status, r.role_name
              FROM users u JOIN roles r ON r.id = u.role_id
              WHERE u.username = :identity OR u.email = :identity_email LIMIT 1'
         );
@@ -151,7 +151,7 @@ final class UserRepository
 
     public function updatePassword(int $userId, string $passwordHash): void
     {
-        $statement = $this->pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+        $statement = $this->pdo->prepare('UPDATE users SET password_hash = :hash, session_version = session_version + 1 WHERE id = :id');
         $statement->execute(['hash' => $passwordHash, 'id' => $userId]);
     }
 

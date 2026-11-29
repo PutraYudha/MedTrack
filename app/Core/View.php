@@ -16,8 +16,18 @@ final class View
 
         extract($data, EXTR_SKIP);
         ob_start();
-        require $templatePath;
-        $content = (string) ob_get_clean();
-        require dirname(__DIR__) . '/Views/layouts/app.php';
+        try {
+            require $templatePath;
+            $content = (string) ob_get_clean();
+            ob_start();
+            require dirname(__DIR__) . '/Views/layouts/app.php';
+            $html = (string) ob_get_clean();
+        } catch (\Throwable $exception) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            throw $exception;
+        }
+        Response::html($html);
     }
 }

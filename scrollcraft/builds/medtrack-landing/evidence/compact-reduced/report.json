@@ -1,0 +1,1469 @@
+{
+  "doc": {
+    "height": 6184,
+    "vh": 640,
+    "acts": [
+      "pin",
+      "flow",
+      "pan",
+      "pin",
+      "flow",
+      "pin"
+    ],
+    "world": null
+  },
+  "report": [
+    {
+      "i": 0,
+      "y": 71,
+      "pct": 1,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu leb",
+          "dir": "dark-on-light",
+          "worst": 13.1,
+          "mean": 13.32
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu lebih ter",
+          "o": 1
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        65,
+        1574,
+        2918,
+        5217
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 1,
+      "y": 126,
+      "pct": 2,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu leb",
+          "dir": "dark-on-light",
+          "worst": 13.1,
+          "mean": 13.38
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu lebih ter",
+          "o": 1
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        65,
+        1519,
+        2863,
+        5162
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 2,
+      "y": 181,
+      "pct": 3,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu leb",
+          "dir": "dark-on-light",
+          "worst": 13.1,
+          "mean": 13.42
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu lebih ter",
+          "o": 1
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        65,
+        1464,
+        2808,
+        5107
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 3,
+      "y": 237,
+      "pct": 4,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu leb",
+          "dir": "dark-on-light",
+          "worst": 13.21,
+          "mean": 13.47
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Jadwal terapi lebih terlihat, harimu lebih ter",
+          "o": 0.88
+        },
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        65,
+        1408,
+        2752,
+        5051
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 4,
+      "y": 292,
+      "pct": 5,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        65,
+        1353,
+        2697,
+        4996
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 5,
+      "y": 347,
+      "pct": 6,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        65,
+        1298,
+        2642,
+        4941
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 6,
+      "y": 379,
+      "pct": 7,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        39,
+        1266,
+        2610,
+        4909
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 7,
+      "y": 627,
+      "pct": 11,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -209,
+        1018,
+        2362,
+        4661
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 8,
+      "y": 875,
+      "pct": 16,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "flow",
+      "stages": [
+        -457,
+        770,
+        2114,
+        4413
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 9,
+      "y": 1123,
+      "pct": 20,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data",
+          "dir": "own-fill",
+          "worst": 14.82,
+          "mean": 14.82
+        }
+      ],
+      "cues": [
+        {
+          "t": "Pratinjau antarmukaJadwal satu hari Data simul",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "flow",
+      "stages": [
+        -705,
+        522,
+        1866,
+        4165
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 10,
+      "y": 1371,
+      "pct": 25,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -953,
+        274,
+        1618,
+        3917
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 11,
+      "y": 1619,
+      "pct": 29,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1201,
+        65,
+        1370,
+        3669
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 12,
+      "y": 1659,
+      "pct": 30,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1241,
+        65,
+        1330,
+        3629
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 13,
+      "y": 1795,
+      "pct": 32,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1377,
+        65,
+        1194,
+        3493
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 14,
+      "y": 1930,
+      "pct": 35,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1512,
+        65,
+        1059,
+        3358
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 15,
+      "y": 2065,
+      "pct": 37,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1647,
+        65,
+        924,
+        3223
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 16,
+      "y": 2200,
+      "pct": 40,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1782,
+        65,
+        789,
+        3088
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 17,
+      "y": 2335,
+      "pct": 42,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung ",
+          "dir": "dark-on-light",
+          "worst": 13.41,
+          "mean": 13.81
+        }
+      ],
+      "cues": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung terbac",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pan",
+      "stages": [
+        -1917,
+        65,
+        654,
+        2953
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 18,
+      "y": 3018,
+      "pct": 54,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung ",
+          "dir": "dark-on-light",
+          "worst": 2.59,
+          "mean": 12.16
+        }
+      ],
+      "cues": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung terbac",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -2600,
+        -604,
+        65,
+        2270
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 19,
+      "y": 3288,
+      "pct": 59,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung ",
+          "dir": "dark-on-light",
+          "worst": 2.59,
+          "mean": 12.31
+        }
+      ],
+      "cues": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung terbac",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -2870,
+        -874,
+        65,
+        2000
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 20,
+      "y": 3558,
+      "pct": 64,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung ",
+          "dir": "dark-on-light",
+          "worst": 2.59,
+          "mean": 12.47
+        }
+      ],
+      "cues": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung terbac",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -3140,
+        -1144,
+        65,
+        1730
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 21,
+      "y": 3829,
+      "pct": 69,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung ",
+          "dir": "dark-on-light",
+          "worst": 2.59,
+          "mean": 12.57
+        }
+      ],
+      "cues": [
+        {
+          "t": "Satu konfirmasi. Status jadwal langsung terbac",
+          "o": 0.88
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -3411,
+        -1415,
+        65,
+        1459
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 22,
+      "y": 4099,
+      "pct": 74,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -3681,
+        -1685,
+        65,
+        1189
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 23,
+      "y": 4369,
+      "pct": 79,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -3951,
+        -1955,
+        65,
+        919
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 24,
+      "y": 4415,
+      "pct": 80,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -3997,
+        -2001,
+        47,
+        873
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 25,
+      "y": 4586,
+      "pct": 83,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -4168,
+        -2172,
+        -124,
+        702
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 26,
+      "y": 4757,
+      "pct": 86,
+      "settled": true,
+      "contrast": [],
+      "cues": [],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "flow",
+      "stages": [
+        -4339,
+        -2343,
+        -295,
+        531
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 27,
+      "y": 4928,
+      "pct": 89,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "flow",
+      "stages": [
+        -4510,
+        -2514,
+        -466,
+        360
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 28,
+      "y": 5099,
+      "pct": 92,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -4681,
+        -2685,
+        -637,
+        189
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 29,
+      "y": 5271,
+      "pct": 95,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -4853,
+        -2857,
+        -809,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 30,
+      "y": 5293,
+      "pct": 95,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -4875,
+        -2879,
+        -831,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 31,
+      "y": 5342,
+      "pct": 96,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -4924,
+        -2928,
+        -880,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 32,
+      "y": 5392,
+      "pct": 97,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -4974,
+        -2978,
+        -930,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 33,
+      "y": 5441,
+      "pct": 98,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -5023,
+        -3027,
+        -979,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 34,
+      "y": 5490,
+      "pct": 99,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -5072,
+        -3076,
+        -1028,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 35,
+      "y": 5539,
+      "pct": 100,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -5121,
+        -3125,
+        -1077,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    },
+    {
+      "i": 36,
+      "y": 5544,
+      "pct": 100,
+      "settled": true,
+      "contrast": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat u",
+          "dir": "dark-on-light",
+          "worst": 13.89,
+          "mean": 13.89
+        }
+      ],
+      "cues": [
+        {
+          "t": "Mulai dengan jadwal yang sudah dicatat untukmu",
+          "o": 1
+        }
+      ],
+      "clips": [],
+      "rails": [
+        0
+      ],
+      "wipes": [
+        "none",
+        "none",
+        "none"
+      ],
+      "act": "pin",
+      "stages": [
+        -5126,
+        -3130,
+        -1082,
+        65
+      ],
+      "segs": [],
+      "custom": [],
+      "customHold": false,
+      "seg": null,
+      "segp": null,
+      "bg": "#f5f8f7"
+    }
+  ],
+  "consoleErrors": [],
+  "failed": []
+}

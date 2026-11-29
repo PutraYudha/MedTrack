@@ -20,6 +20,7 @@ try {
     $requiredTables = [
         'users', 'roles', 'patients', 'doctors', 'doctor_patients', 'medications',
         'therapies', 'therapy_medications', 'medication_schedules', 'medication_logs', 'audit_logs',
+        'password_reset_tokens', 'reminder_deliveries',
     ];
     $existingTables = array_column($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_NUM), 0);
     $missingTables = array_values(array_diff($requiredTables, $existingTables));
@@ -28,7 +29,7 @@ try {
         exit(1);
     }
 
-    fwrite(STDOUT, "Database connection and MedTrack schema check successful.\n");
+    fwrite(STDOUT, "Database connection and MedTrack schema check successful (13 required tables).\n");
 } catch (Throwable $exception) {
     Logger::error('Database connection or schema check failed.', [
         'exception' => get_class($exception),

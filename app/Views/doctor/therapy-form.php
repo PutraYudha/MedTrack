@@ -1,6 +1,6 @@
 <?php $title = 'Buat Terapi'; ?>
 <header class="page-heading"><div><span class="eyebrow">Ruang dokter · Terapi</span><h1>Buat terapi</h1><p>Pasien: <?= e($patient['full_name']) ?> · <?= e($patient['patient_code']) ?></p></div><a class="btn btn-outline-secondary" href="/doctor/patients/<?= e($patient['id']) ?>">Kembali</a></header>
-<section class="content-card">
+<section class="content-card glass-clinical">
     <form method="post" action="/doctor/therapies" class="form-stack">
         <?= csrf_field() ?><input type="hidden" name="patient_id" value="<?= e($patient['id']) ?>">
         <div><label class="form-label" for="therapy_name">Nama terapi</label><input class="form-control" id="therapy_name" name="therapy_name" maxlength="150" required></div>

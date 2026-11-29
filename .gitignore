@@ -1,7 +1,12 @@
 .env
+.env.*
+!.env.example
 .env.*.local
+.git/
+/dist/
 storage/logs/*.log
 storage/rate-limits/*.json
+storage/rate-limits/*
 storage/backups/*.sql
 storage/backups/*.sql.gz
 storage/backups/*.zip
