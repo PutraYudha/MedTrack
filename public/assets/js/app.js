@@ -190,8 +190,9 @@ document.querySelectorAll('[data-role-select]').forEach((select) => {
   select.dispatchEvent(new Event('change', { bubbles: true }));
 });
 
-const navToggle = document.querySelector('[data-nav-toggle]');
-const primaryNavigation = document.getElementById('primary-navigation');
+const navToggle = document.querySelector('[data-mobile-menu-toggle], [data-nav-toggle]');
+const controlledNavigationId = navToggle?.getAttribute('aria-controls');
+const primaryNavigation = document.getElementById(controlledNavigationId || 'primary-navigation');
 const appSidebar = document.querySelector('.app-sidebar');
 const sidebarBackdrop = document.querySelector('[data-sidebar-backdrop]');
 const sidebarCollapseToggle = document.querySelector('[data-sidebar-toggle]');
@@ -230,8 +231,25 @@ navToggle?.addEventListener('click', () => {
   setNavigationOpen(navToggle.getAttribute('aria-expanded') !== 'true');
 });
 
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && navToggle?.getAttribute('aria-expanded') === 'true') {
+    setNavigationOpen(false);
+  }
+});
+
 setNavigationOpen(false);
-window.addEventListener('resize', () => setNavigationOpen(false));
+window.addEventListener('resize', () => {
+  const wasOpen = navToggle?.getAttribute('aria-expanded') === 'true';
+  const focusedHref = document.activeElement instanceof HTMLAnchorElement
+    ? document.activeElement.getAttribute('href')
+    : null;
+  setNavigationOpen(false);
+  if (wasOpen && !isMobileNavigation() && primaryNavigation?.id === 'mobile-nav-drawer') {
+    const desktopDestination = [...document.querySelectorAll('[data-public-nav] a[href]')]
+      .find((link) => link.getAttribute('href') === focusedHref);
+    desktopDestination?.focus({ preventScroll: true });
+  }
+});
 
 primaryNavigation?.addEventListener('click', (event) => {
   if (event.target.closest('a')) setNavigationOpen(false);
@@ -250,7 +268,7 @@ if (publicHeader && publicNavigation) {
 
   const updateLandingContext = () => {
     landingScrollFrame = 0;
-    publicHeader.classList.toggle('is-scrolled', window.scrollY > 8);
+    publicHeader.classList.toggle('is-scrolled', window.scrollY > 16);
     if (landingSections.length === 0) return;
 
     const activationLine = publicHeader.getBoundingClientRect().height + 96;
@@ -262,8 +280,14 @@ if (publicHeader && publicNavigation) {
       activeSection = landingSections[landingSections.length - 1];
     }
 
-    sectionLinks.forEach((link) => {
-      if (link.hash === `#${activeSection.id}`) link.setAttribute('aria-current', 'location');
+    const allSectionLinks = [
+      ...sectionLinks,
+      ...document.querySelectorAll('[data-public-mobile-nav] a[href^="#"]'),
+    ];
+    allSectionLinks.forEach((link) => {
+      const isActive = link.hash === `#${activeSection.id}`;
+      link.classList.toggle('is-active', isActive);
+      if (isActive) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     });
   };

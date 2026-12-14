@@ -7,6 +7,7 @@ $errorMessage = flash('error');
 $infoMessage = flash('info');
 $isLoginPage = ($title ?? '') === 'Masuk';
 $isAuthPage = ($isAuthPage ?? false) === true;
+$isRecoveryPage = in_array($title ?? '', ['Pemulihan password', 'Atur ulang password'], true);
 $isLandingPage = ($pageVariant ?? '') === 'public-home';
 $isAuthenticated = is_string($role) && $role !== '';
 $isAdminWorkspace = $role === 'admin';
@@ -51,7 +52,7 @@ $navigationItems = is_string($role) ? ($navigationByRole[$role] ?? []) : [];
     <link rel="stylesheet" href="/assets/css/app.css">
     <script src="/assets/js/app.js" defer></script>
 </head>
-<body class="<?= is_string($role) ? 'has-sidebar' : 'public-shell' ?><?= $isAdminWorkspace ? ' admin-shell' : '' ?><?= $isLoginPage ? ' login-page' : '' ?><?= $isAuthPage ? ' auth-page' : '' ?><?= $isLandingPage ? ' landing-shell' : '' ?>">
+<body class="<?= is_string($role) ? 'has-sidebar' : 'public-shell' ?><?= $isAdminWorkspace ? ' admin-shell' : '' ?><?= $isLoginPage ? ' login-page' : '' ?><?= $isAuthPage ? ' auth-page' : '' ?><?= $isRecoveryPage ? ' auth-recovery-page' : '' ?><?= $isLandingPage ? ' landing-shell' : '' ?>">
 <div class="glass-ambient-canvas" aria-hidden="true">
     <span class="glass-ambient-orb glass-ambient-orb-one"></span>
     <span class="glass-ambient-orb glass-ambient-orb-two"></span>
@@ -64,6 +65,7 @@ $navigationItems = is_string($role) ? ($navigationByRole[$role] ?? []) : [];
     <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" /></symbol>
     <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></symbol>
     <symbol id="icon-pill" viewBox="0 0 24 24"><path d="m4.9 19.1 14.2-14.2a5 5 0 0 0-7.1-7.1L-2.2 12a5 5 0 0 0 7.1 7.1Z" transform="translate(3 3)" /><path d="m8 8 8 8" /></symbol>
+    <symbol id="icon-infinity-pulse" viewBox="0 0 24 24"><path d="M12 12c-1.8-2.1-3.5-4-5.5-4a3.5 3.5 0 1 0 0 7c2 0 3.7-1.9 5.5-3 1.8 1.1 3.5 3 5.5 3a3.5 3.5 0 1 0 0-7c-2 0-3.7 1.9-5.5 4Z" /><path d="M8.7 12h2l1.1-2.2 1.5 4.3 1.1-2.1h1" /></symbol>
     <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
     <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></symbol>
@@ -98,32 +100,42 @@ $navigationItems = is_string($role) ? ($navigationByRole[$role] ?? []) : [];
 <?php if ($isAuthPage): ?>
     <?php // The authentication view owns its full-viewport shell. ?>
 <?php elseif ($isLandingPage && !$isAuthenticated): ?>
-<header class="site-header landing-header glass-header" data-public-header>
-    <div class="site-header-inner landing-header-inner header-inner">
-        <a class="brand" href="/" aria-label="MedTrack, halaman utama">
-            <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#icon-pill"></use></svg></span>
-            <span class="landing-brand-lockup"><strong>MedTrack</strong><small>Enterprise</small></span>
-        </a>
-        <nav class="site-nav landing-nav header-nav" id="primary-navigation" data-public-nav aria-label="Navigasi utama">
-            <a href="#beranda" aria-current="location">Beranda</a>
-            <a href="#fitur">Fitur</a>
-            <a href="#cara-kerja">Cara Kerja</a>
-            <a href="#peran">Peran</a>
-            <a class="landing-mobile-cta" href="/login">Masuk ke Portal <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
-        </nav>
-        <div class="header-actions landing-header-actions">
-            <button class="theme-toggle" type="button" data-theme-toggle aria-label="Gunakan tema gelap" aria-pressed="false">
+<header class="site-header landing-header glass-navbar" data-public-header>
+    <div class="navbar-inner">
+        <div class="navbar-brand-group">
+            <a class="navbar-brand" href="/" aria-label="MedTrack, halaman utama">
+                <span class="brand-emblem" aria-hidden="true"><svg class="icon"><use href="#icon-infinity-pulse"></use></svg></span>
+                <span class="navbar-brand-name">MedTrack</span>
+                <span class="brand-tier-pill">Enterprise</span>
+            </a>
+        </div>
+        <div class="navbar-pill-dock">
+            <nav class="navbar-dock-links" data-public-nav aria-label="Navigasi utama">
+                <a class="is-active" href="#beranda" aria-current="location">Beranda</a>
+                <a href="#fitur">Fitur</a>
+                <a href="#cara-kerja">Cara Kerja</a>
+                <a href="#peran">Peran</a>
+            </nav>
+        </div>
+        <div class="navbar-actions">
+            <button class="theme-toggle theme-toggle-glass" type="button" data-theme-toggle aria-label="Ubah tema tampilan" aria-pressed="false">
                 <svg class="icon theme-icon--moon" aria-hidden="true" focusable="false"><use href="#icon-moon"></use></svg>
                 <svg class="icon theme-icon--sun" aria-hidden="true" focusable="false"><use href="#icon-sun"></use></svg>
             </button>
-            <a class="btn btn-primary landing-header-cta" href="/login">Masuk ke Portal <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
-            <button class="nav-toggle landing-menu-toggle mobile-nav-toggle" type="button" data-nav-toggle data-mobile-nav-toggle aria-controls="primary-navigation" aria-expanded="false" aria-label="Buka navigasi">
+            <a class="btn btn-portal-cta" href="/login">Masuk ke Portal <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
+            <button class="nav-toggle mobile-menu-toggle" type="button" data-nav-toggle data-mobile-menu-toggle aria-controls="mobile-nav-drawer" aria-expanded="false" aria-label="Buka navigasi">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-menu"></use></svg>
             </button>
         </div>
     </div>
+    <nav class="mobile-nav-drawer" id="mobile-nav-drawer" data-public-mobile-nav aria-label="Navigasi utama mobile">
+        <a class="is-active" href="#beranda" aria-current="location">Beranda</a>
+        <a href="#fitur">Fitur</a>
+        <a href="#cara-kerja">Cara Kerja</a>
+        <a href="#peran">Peran</a>
+        <a class="mobile-drawer-cta" href="/login">Masuk ke Portal <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg></a>
+    </nav>
 </header>
-<button class="sidebar-backdrop landing-nav-backdrop" type="button" data-sidebar-backdrop aria-label="Tutup navigasi" tabindex="-1"></button>
 <?php elseif ($isAuthenticated): ?>
 <div class="app-shell">
     <aside class="app-sidebar" aria-label="Navigasi ruang kerja">
